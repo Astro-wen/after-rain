@@ -13,8 +13,7 @@ function stops(gradient, colors) {
 }
 
 // Match the visible portion of an object-fit:cover image, including its CSS crop.
-function artRectangle(canvas) {
-  const image = document.getElementById('cover-art');
+function artRectangle(canvas,image) {
   if (!image?.naturalWidth || !image.complete) return null;
   const box = image.getBoundingClientRect();
   const base = canvas.getBoundingClientRect();
@@ -32,7 +31,7 @@ function artRectangle(canvas) {
     y:box.top-base.top+offset(box.height-height,v), width,height};
 }
 
-export function createWater(canvas) {
+export function createWater(canvas,{cover=document.getElementById('cover-art'),onCrest}={}) {
   const g = canvas.getContext('2d', {alpha:true});
   if (!g) return {splash: () => Promise.resolve(), destroy() {}};
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -337,6 +336,8 @@ export function createWater(canvas) {
         const p=(t-delay)/1.47;
         if(p<=0) continue;
         const r=9*u + rMax*p*(.52+.64*p);
+        // The wipe follows the leading rim, even after a resize.
+        if(delay===0)onCrest?.(r,depth,t);
         const intensity=waveHeight*amp*ease(p*22);
         wave(r,depth,(1.6+2*p)*u,intensity,time+delay*5,delay===0||delay===.14);
         if (delay===0 || delay===.59) wave(r*.968,depth,.76*u,intensity*.92,time+delay*5);
@@ -362,7 +363,7 @@ export function createWater(canvas) {
     u=Math.min(1.36,Math.max(.63,Math.min(h/810, w/490)));
     canvas.width=Math.round(w*dpr);
     canvas.height=Math.round(h*dpr);
-    art=artRectangle(canvas);
+    art=artRectangle(canvas,cover);
     draw(performance.now());
   }
   function tick(now) {
@@ -394,7 +395,7 @@ export function createWater(canvas) {
     if (promise) return promise;
     promise=new Promise(r=>{resolve=r;});
     x=clamp(nx); y=clamp(ny);
-    art=artRectangle(canvas);
+    art=artRectangle(canvas,cover);
     start=performance.now();
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(tick);
@@ -415,7 +416,6 @@ export function createWater(canvas) {
     canvas.width=canvas.height=1;
     art=null;
   }
-  const cover=document.getElementById('cover-art');
   cover?.addEventListener('load',resize);
   window.addEventListener('resize',resize,{passive:true});
   if (motion.addEventListener) motion.addEventListener('change',refresh);

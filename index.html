@@ -10,15 +10,15 @@
   <title>✧</title>
   <link rel="icon" href="assets/drop.svg">
   <link rel="preload" as="image" href="assets/art/lake.webp">
-  <link rel="modulepreload" href="js/water.js">
+  <link rel="modulepreload" href="js/water.js?v=11">
   <link rel="modulepreload" href="js/sound.js?v=6">
   <link rel="modulepreload" href="js/atmosphere.js?v=7">
   <link rel="modulepreload" href="js/cinema.js?v=8">
   <link rel="modulepreload" href="js/wish.js">
-  <link rel="stylesheet" href="css/main.css?v=10">
+  <link rel="stylesheet" href="css/main.css?v=11">
   <link rel="stylesheet" href="css/cinema.css?v=9">
   <link rel="stylesheet" href="css/wish.css">
-  <script src="js/main.js?v=10" type="module"></script>
+  <script src="js/main.js?v=11" type="module"></script>
 </head>
 <body>
 <svg aria-hidden="true" class="svgdefs" xmlns="http://www.w3.org/2000/svg">
@@ -126,6 +126,13 @@
    <button id="full" title="全屏 (F)" aria-label="全屏"><svg><use href="#i-expand"/></svg></button>
  </div>
 </header>
+<div id="chapter-transition" hidden aria-hidden="true">
+ <canvas></canvas>
+ <div class="folio">
+   <svg><use href="#i-blossom"/></svg>
+   <div><i></i><span></span><i></i></div>
+ </div>
+</div>
 <div id="entry">
  <img id="cover-art" src="assets/art/lake.webp" fetchpriority="high" alt="">
  <canvas id="water" aria-hidden="true"></canvas>

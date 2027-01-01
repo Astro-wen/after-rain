@@ -1,4 +1,4 @@
-import {createWater} from './water.js';
+import {createWater} from './water.js?v=11';
 import {createSound} from './sound.js?v=6';
 import {createAtmosphere} from './atmosphere.js?v=7';
 import {createCinema} from './cinema.js?v=8';
@@ -18,7 +18,7 @@ const portrait=matchMedia('(max-aspect-ratio: 4/5)');
 const sceneSource=art=>(portrait.matches && book?.portraits?.[art]) || art;
 const stage=$('stage'), topbar=document.querySelector('.top'), view=$('view'), passage=$('passage');
 const dialog=$('popup'), scroll=$('manuscript'), quote=$('quote'), entry=$('entry');
-const water=createWater($('water'));
+const water=createWater($('water')), interlude=$('chapter-transition');
 const air=createAtmosphere($('atmosphere'));
 const wish=setupWish({
   back:()=>render(frames.length-1,true),
@@ -74,7 +74,7 @@ function load(track){
 const sound=createSound({load,save,prefs,onError:toast});
 const frames=[], blocks=[], first=[], pages=[];
 let pos=0, running=false, busy=false, textMode=false, ended=false, auto=false;
-let typing=0, timer;
+let typing=0, timer, turn=null;
 const cinema=createCinema({view,layer:$('montage'),air,unseal,source:sceneSource,reduced,dialog,notify:toast});
 const number=n=>String(n).padStart(2,'0');
 const current=()=>frames[pos];
@@ -178,6 +178,7 @@ $('private-link').addEventListener('keydown',e=>{if(e.key==='Enter') submitLink(
 // A rotation can select a different portrait composition.
 function recompose(){
   if(!running||!current()||textMode||ended)return;
+  if(turn)endTurn(true);
   cinema.cancel();
   cinema.show(current());
   peek();
@@ -201,7 +202,7 @@ function remember(){
 }
 function schedule(){
   clearTimeout(timer);
-  if(ended||textMode||typing||dialog.open||document.hidden||document.body.classList.contains('clean'))return;
+  if(ended||turn||textMode||typing||dialog.open||document.hidden||document.body.classList.contains('clean'))return;
   if(pos===0) timer=setTimeout(()=>render(1),6500);
   else if(auto) {
     const period=([198,160,125,94,61][prefs.autoPace]||125);
@@ -277,13 +278,75 @@ function epigraph(){
   const parts=words.replace(/^“|”$/gu,'').match(/[^。]+。?/gu)||[words];
   quote.replaceChildren(...parts.map(line=>el('span',null,line)),el('small',null,by),el('i','hint'));
 }
+// Navigation commits immediately. Keep the outgoing line in place while it
+// fades, and start the new typewriter and auto-read clocks after the ripple.
+function startTurn(frame,instant,changed){
+  const cover=view.lastElementChild;
+  const job={instant,changed};
+  turn=job;
+  interlude.dataset.chapter=frame.ch;
+  interlude.querySelector('span').textContent=number(frame.ch);
+  interlude.hidden=false;
+  stage.classList.add('changing');
+  job.water=createWater(interlude.querySelector('canvas'),{cover,
+    onCrest(radius,depth,age){
+      if(!job.image)return;
+      // Feather the edges into a full frame before the old CG is retired.
+      const edge=Math.min(1,Math.max(0,(age-.46)/.5));
+      if(edge===1)return clearCrest(job);
+      job.image.style.setProperty('--crest',`${radius}px ${radius*depth}px`);
+      job.image.style.setProperty('--edge',edge*edge*(3-2*edge));
+    }
+  });
+  cinema.show(frame).then(()=>{
+    const image=view.lastElementChild;
+    if(turn!==job||!image||image===cover||parseFloat(getComputedStyle(image).paddingBottom)>0)return;
+    job.image=image;
+    image.classList.add('rising');
+  });
+  job.water.splash(.5,.55).then(()=>{if(turn===job)endTurn()});
+}
+function clearCrest(job){
+  if(!job.image)return;
+  job.image.classList.remove('rising');
+  job.image.style.removeProperty('--crest');
+  job.image.style.removeProperty('--edge');
+  job.image=null;
+}
+function cancelTurn(){
+  if(!turn)return;
+  turn.water.destroy();
+  clearCrest(turn);
+  turn=null;
+  interlude.hidden=true;
+  stage.classList.remove('changing');
+}
+function endTurn(skip=false){
+  const {instant,changed}=turn;
+  cancelTurn();
+  present(skip||instant,changed);
+}
 function render(to,instant=false){
+  cancelTurn();
   clearTimeout(timer);
   cancelAnimationFrame(typing);typing=0;
-  const changed=frames[to]?.art!==current()?.art;
+  const previous=current();
   pos=Math.min(frames.length-1,Math.max(0,to));
   const frame=current();
+  const changed=previous.art!==frame.art;
+  const crossing=frame.ch>0&&previous.ch!==frame.ch&&!ended&&!reduced.matches;
   ended=false;
+  remember();
+  sound.follow(frame);
+  if(crossing)startTurn(frame,instant,changed);
+  else{
+    cinema.show(frame);
+    present(instant,changed);
+  }
+  peek();
+}
+function present(instant,changed){
+  const frame=current();
   const intro=pos===0;
   stage.classList.remove('typing','ended');
   stage.classList.toggle('intro',intro);
@@ -294,9 +357,6 @@ function render(to,instant=false){
   $('letterbox').classList.toggle('swap',changed);
   quote.hidden=!intro;
   topbar.hidden=intro;
-  remember();
-  cinema.show(frame);
-  sound.follow(frame);
   if(intro){
     epigraph();
     schedule();
@@ -312,10 +372,9 @@ function render(to,instant=false){
     passage.style.height=(passage.getBoundingClientRect().height+.5)+'px';
     if(instant)finish();else type();
   }
-  peek();
 }
 function resizing(){
-  if(!running||textMode||ended||pos===0)return;
+  if(!running||turn||textMode||ended||pos===0)return;
   passage.style.height='auto';
   finish();
 }
@@ -326,6 +385,7 @@ function lastPage(){
   if(textMode)hidePaper(frames.length-1);
   document.body.classList.remove('clean');
   if(pos!==frames.length-1)render(frames.length-1,true);
+  if(turn)endTurn(true);
   ended=true;
   cinema.cancel();
   cancelAnimationFrame(typing);typing=0;
@@ -339,6 +399,7 @@ function advance(){
   if(!running||dialog.open||textMode)return;
   if(document.body.classList.contains('clean')){clean();return}
   if(ended)return;
+  if(turn){endTurn(true);return}
   if(typing){finish();return}
   if(pos===frames.length-1){lastPage();return}
   render(pos+1);
@@ -351,6 +412,7 @@ function back(){
 }
 function clean(){
   if(ended)return;
+  if(turn)endTurn(true);
   document.body.classList.toggle('clean');
   schedule();
 }
@@ -425,6 +487,7 @@ function seekPaper(frame,restore=false){
   requestAnimationFrame(()=>requestAnimationFrame(()=>seekLock=false));
 }
 function showPaper(at=pos){
+  cancelTurn();
   if(ended){ended=false;stage.classList.remove('ended');$('final').hidden=true}
   setAuto(false);
   clearTimeout(timer);
@@ -473,6 +536,7 @@ scroll.addEventListener('scroll',()=>{
 
 const labels={options:'阅读设置',music:'音乐',log:'回看',index:'目录',key:'收信'};
 function showDialog(kind){
+  if(turn)endTurn(true);
   clearTimeout(timer);
   if(running&&!ended)(textMode?scroll:$('advance')).focus({preventScroll:true});
   $('popup-title').textContent=labels[kind];
