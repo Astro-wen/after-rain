@@ -1,5 +1,5 @@
 import {createWater} from './water.js';
-import {createSound} from './sound.js';
+import {createSound} from './sound.js?v=5';
 import {createAtmosphere} from './atmosphere.js?v=4';
 import {setupWish} from './wish.js';
 
@@ -56,7 +56,7 @@ async function bytes(path) {
   throw Error('unavailable');
 }
 async function unseal(name){
-  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=4':''));
+  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=5':''));
   return crypto.subtle.decrypt({name:'AES-GCM',iv:value.slice(0,12),additionalData:new TextEncoder().encode(name)},key,value.slice(12));
 }
 const music=new Map();
@@ -65,7 +65,7 @@ function load(track){
   if(!music.has(id)){
     const task=/^[abc]$/.test(id)?unseal(id):bytes('assets/audio/'+id+'.mp3');
     music.set(id,task);
-    task.catch(()=>music.delete(id));
+    task.catch(()=>{if(music.get(id)===task)music.delete(id)});
     if(music.size>2) music.delete(music.keys().next().value);
   }
   return music.get(id);
@@ -193,6 +193,11 @@ async function background(art){
 }
 function peek(){
   if(pos>=frames.length-8)wish.preload();
+  // Warm just the next cue. Keep compressed bytes until the actual cut.
+  if(sound.following && !navigator.connection?.saveData){
+    const change=frames.slice(pos+1,pos+3).find(f=>f.track!==current().track);
+    if(change)load(book.tracks[change.track]).catch(()=>{});
+  }
   const upcoming=frames.slice(pos+1,pos+13).find(f=>f.art!==current().art);
   if(!upcoming)return;
   const url=sceneSource(upcoming.art);
@@ -467,7 +472,7 @@ function showDialog(kind){
   dialog.showModal();
   $('panels').scrollTop=0;
   const selected=dialog.querySelector('#'+kind+'-panel .chosen');
-  if(selected && kind!=='music')selected.scrollIntoView({block:kind==='log'?'end':'center'});
+  if(selected)selected.scrollIntoView({block:kind==='log'?'end':'center'});
 }
 function jump(i){
   dialog.close();

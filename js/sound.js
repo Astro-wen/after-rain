@@ -66,8 +66,8 @@ export function createSound({load, save, prefs, onError}) {
     volume.value = prefs.volume;
     byId('vol-out').textContent = prefs.volume + '%';
     note.textContent = failed ? '音乐未能播放，轻触播放键重试。'
-      : paused ? '已暂停' : pending ? '正在载入音乐…'
-      : prefs.volume === 0 ? '已静音' : prefs.manual == null ? '音乐随章节切换。' : '正在循环播放所选曲目。';
+      : paused ? '已暂停' : pending != null ? '正在载入音乐…'
+      : prefs.volume === 0 ? '已静音' : prefs.manual == null ? '音乐随剧情切换。' : '正在循环播放所选曲目。';
   }
 
   function fail() {
@@ -187,10 +187,14 @@ export function createSound({load, save, prefs, onError}) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'track';
-      const title = document.createElement('span'), author = document.createElement('small');
+      const title = document.createElement('span');
       title.textContent = label;
-      author.textContent = by;
-      button.append(title, author);
+      button.append(title);
+      if (by) {
+        const author = document.createElement('small');
+        author.textContent = by;
+        button.append(author);
+      }
       button.addEventListener('click', () => choose(i, true));
       return button;
     }));
@@ -231,7 +235,10 @@ export function createSound({load, save, prefs, onError}) {
     render();
     sync();
   }
-  score.addEventListener('click', () => choose(null));
+  score.addEventListener('click', () => {
+    choose(null);
+    playlist.children[scene]?.scrollIntoView({block:'nearest'});
+  });
   single.addEventListener('click', () => choose(selected()));
   pause.addEventListener('click', () => {
     if (paused || failed || !active) {
@@ -256,5 +263,7 @@ export function createSound({load, save, prefs, onError}) {
   document.addEventListener('pointerdown', () => {
     if (active && !paused && !failed && ctx?.state !== 'running') wake();
   }, {passive: true});
-  return {unlock, setTracks, start, follow, stop};
+  return {unlock, setTracks, start, follow, stop,
+    get following() {return active && !paused && !failed && prefs.manual == null && prefs.volume > 0;}
+  };
 }
