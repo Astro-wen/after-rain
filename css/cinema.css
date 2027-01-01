@@ -173,3 +173,29 @@
   #montage [data-kind=year] .cell:nth-child(3){clip-path:polygon(55% 0,80% 0,70% 100%,45% 100%)}
   #montage [data-kind=year]::after{display:none}
 }
+/* Ink on the paper behind the dialogue. Fractions use real pen strokes and
+   the accompanying sentence also carries the arithmetic in plain language. */
+#montage .jot {
+  position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);
+  width:min(77vw,115vh);width:min(77vw,115dvh);height:auto;display:block;
+  color:#273b58;stroke-width:3.4;pointer-events:none;overflow:visible;
+}
+#montage .jot.unfold { animation:dissolve .86s ease-out both }
+#montage .jot text {
+  text-anchor:middle;fill:#52647c;stroke:none;letter-spacing:.03em;
+  font:400 28px "Kaiti SC","STKaiti","KaiTi",var(--serif)
+}
+#view img[data-scene=working]{animation-duration:.76s}
+#view img[data-scene=flyer]{object-position:50% 32%}
+@keyframes pencil {from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes warm-heart {from{opacity:0}to{opacity:1}}
+@media(max-aspect-ratio:4/5){
+  #montage .jot{width:97vw;top:35%}
+  #montage .jot text{font-size:35px}
+  #view img:is([data-scene=working],[data-scene=affinity],[data-scene=flyer],[data-scene=postmark]){
+    padding-bottom:26vh;padding-bottom:26dvh;mask-image:linear-gradient(#000 53%,transparent 74%);
+  }
+}
+@media (orientation:landscape) and (max-height:540px){
+  #montage .jot{top:31%;width:min(66vw,86vh);width:min(66vw,86dvh)}
+}

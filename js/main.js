@@ -1,7 +1,7 @@
 import {createWater} from './water.js';
 import {createSound} from './sound.js?v=6';
 import {createAtmosphere} from './atmosphere.js?v=7';
-import {createCinema} from './cinema.js?v=7';
+import {createCinema} from './cinema.js?v=8';
 import {setupWish} from './wish.js';
 
 const $ = id => document.getElementById(id);
@@ -57,7 +57,7 @@ async function bytes(path) {
   throw Error('unavailable');
 }
 async function unseal(name){
-  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=7':''));
+  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=8':''));
   return crypto.subtle.decrypt({name:'AES-GCM',iv:value.slice(0,12),additionalData:new TextEncoder().encode(name)},key,value.slice(12));
 }
 const music=new Map();
@@ -79,7 +79,7 @@ const cinema=createCinema({view,layer:$('montage'),air,unseal,source:sceneSource
 const number=n=>String(n).padStart(2,'0');
 const current=()=>frames[pos];
 function flatten(){
-  cinema.configure(book.plates);
+  cinema.configure(book.plates,book.paper);
   // Older bookmarks refer to the sentence before new passages were inserted.
   const insertions=book.insertions||[];
   for(const [at,count] of insertions.slice(prefs.edition)){
@@ -93,7 +93,8 @@ function flatten(){
       const b=blocks.length;
       blocks.push({from:frames.length,text:block.lines.join(''),art:block.art,ch});
       block.lines.forEach((text,j)=>frames.push({
-        text, ch, b, cut:book.cuts?.[frames.length], art:block.shots?.[j]||block.art, track:block.track||0, offset:block.offset??0
+        text, ch, b, cut:book.cuts?.[frames.length], ink:book.ink?.[frames.length],
+        art:block.shots?.[j]||block.art, track:block.track||0, offset:block.offset??0
       }));
     });
   });

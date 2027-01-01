@@ -1,3 +1,5 @@
+import {jot} from './ink.js?v=8';
+
 // A cue has a lasting background and, sometimes, a short sequence above it.
 // Only swap decoded frames. A navigation ticket supersedes in-flight decodes.
 export function createCinema({view, layer, air, unseal, source, reduced, dialog, notify}) {
@@ -5,7 +7,8 @@ export function createCinema({view, layer, air, unseal, source, reduced, dialog,
   const warm = new Map();
   let plates = {}, ticket = 0, current = '', signature = '', reel = null;
 
-  function configure(lookup) { plates = lookup || {}; }
+  let paper;
+  function configure(lookup, sheet) { plates = lookup || {}; paper = sheet; }
 
   // Personal illustrations use the same local-only key as the letter.
   // Keep the small compressed blobs for this document's lifetime, never the key in storage.
@@ -144,10 +147,11 @@ export function createCinema({view, layer, air, unseal, source, reduced, dialog,
 
   async function show(frame) {
     const art = source(frame.art), cue = frame.cut;
-    const id = art+'|'+(cue?.kind || '')+'|'+(cue?.images.join() || '');
+    const id = art+'|'+(cue?.kind || '')+'|'+(cue?.images.join() || '')+'|'+(frame.ink??'');
     if (id===signature) return;
     const request = ++ticket;
     signature=id;
+    const from=reel?.dataset.ink;
     clear();
     const extras = inserts(frame);
     const base = current!==art ? image(art) : null;
@@ -161,7 +165,13 @@ export function createCinema({view, layer, air, unseal, source, reduced, dialog,
         ? await Promise.race([panels,new Promise(done=>setTimeout(()=>done([]),1450))]) : [];
       if (request!==ticket) return;
       if (main) replace(main,art,batch.length && ['year','duet'].includes(cue.kind));
-      if (batch.length) compose(cue,batch);
+      if (paper && frame.ink!=null) {
+        reel=jot(paper,frame.ink,from==null?null:Number(from));
+        if(from==null)reel.classList.add('unfold');
+        layer.append(reel);
+        suspend();
+      }
+      else if (batch.length) compose(cue,batch);
       else if (permanent || (cue?.kind==='year' && extras.length)) {
         const late = await panels;
         if (request===ticket && late.length) compose(cue,late);
