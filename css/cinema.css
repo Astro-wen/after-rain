@@ -137,7 +137,7 @@
 }
 @media(max-aspect-ratio:4/5){
   #view {background:linear-gradient(#263d57 12%,#08152b 87%)}
-  #view img:is([data-scene="together"],[data-scene="miles"],[data-scene="cabin"],[data-scene="listen"],[data-scene="arrival"],[data-scene="outlook"],[data-scene="porch"],[data-scene="breakfast"],[data-scene="focus"],[data-scene="footsteps"],[data-scene="reply"],[data-scene="glance"],[data-scene="promise"],[data-scene="rent"],[data-scene="freeway"]) {
+  #view img:is([data-scene="together"],[data-scene="miles"],[data-scene="cabin"],[data-scene="listen"],[data-scene="arrival"],[data-scene="outlook"],[data-scene="porch"],[data-scene="breakfast"],[data-scene="focus"],[data-scene="footsteps"],[data-scene="reply"],[data-scene="glance"],[data-scene="rent"],[data-scene="freeway"]) {
     padding-bottom:24vh;padding-bottom:24dvh;mask-image:linear-gradient(#000 57%,transparent 76%);
   }
   #view img[data-scene=freeway]{padding-bottom:16vh;padding-bottom:16dvh;mask-image:linear-gradient(#000 63%,transparent 84%)}
