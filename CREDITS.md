@@ -2,7 +2,7 @@
 
 ## 场景
 
-站内的[南加州场景](assets/california/)和[其他插画](assets/art/)使用 OpenAI ImageGen 创作并导出为 WebP。画面采用艺术化取景。店铺、住宅与街景包含想象细节。
+站内的[南加州场景](assets/california/)、[分镜插画](assets/cinema/)和[其他插画](assets/art/)使用 OpenAI ImageGen 创作并导出为 WebP。店铺、住宅与街景包含想象细节。
 
 ## 音乐
 

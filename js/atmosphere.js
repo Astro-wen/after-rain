@@ -256,23 +256,65 @@ function nightLights(lamps,far=false) {
 }
 
 function club(g,t) {
-  // Illumination follows the painted lamps and audience lights. The mic and
-  // the silhouettes stay put; only pools of light in the haze change.
-  const a=.5+.5*sin(.94*t), b=.5+.5*cos(.79*t+1);
-  for(const [x,y,angle,p] of [[399,86,.16,a],[1354,77,.31,b]]) {
-    glow(g,x,y,135,75,'#d2b6ff',.07+.14*p);
-    glow(g,x-38,y+136,127,226,'#a89afa',.045+.15*p,angle);
-    glow(g,x,y,52,15,'#fff5fc',.055+.21*p);
+  // The two lilac spots cross on the boards. Keep the microphone still.
+  const warmth=(1+cos(t*.71))/2;
+  for(const [x,tilt] of [[421,-.38],[1202,.38]]) {
+    const power=.5+.5*sin(t*.93 + tilt*4);
+    glow(g,x,94,102,64,'#e8cfff',.1+.16*power);
+    glow(g,x-tilt*217,300,112,313,'#ba96fe',.07+.13*power,tilt);
+    dust(g,t,x-tilt*314,323,132,252,-tilt*254,25);
   }
-  for(const x of [573,1050]) glow(g,x,274,110,94,'#ffc397',.03+.078*b);
-  for(const [x,y,tilt] of [[258,643,.24],[900,638,-.26],[1352,617,.49],[532,465,.25],[1134,480,.1]]) {
-    glow(g,x,y,46,97,'#ffdce1',.04+.08*(1+sin(x+t*1.27)),tilt);
+  glow(g,809,98,134,62,'#ffc397',.08+.17*warmth);
+  glow(g,805,535,290,34,'#ffc691',.1+.18*warmth);
+}
+
+function dusk(g,t) {
+  dust(g,t,844,424,549,294,-174,52);
+  glow(g,892+19*sin(t*.45),279,408,208,'#ffddae',.038+.029*sin(t*.88));
+}
+
+function eveningSky(g,t) {
+  for(let i=0;i<22;i++){
+    const [a,b,c,d]=pattern[i];
+    const brightness=.58*(.5+.5*sin(t*(.8+c)+tau*d))**3;
+    glow(g,275+1028*a,32+232*b,2.8,2.8,'#eff7ff',brightness);
   }
-  dust(g,t,394,199,129,143,-22,17);
-  dust(g,t,1314,232,97,159,-49,17);
 }
 
 const scenes = {
+  'cinema/audience':(g,t)=>dust(g,t,788,278,402,241,-92,46),
+  'cinema/sleeve':(g,t)=>{
+    glow(g,174,77,259,165,'#ffc28f',.1+.1*sin(t));
+    glow(g,1454,72,326,212,'#c89af8',.1+.1*cos(t*.85));
+    dust(g,t,636,476,535,326,-155,46);
+  },
+  'cinema/hello':dusk,
+  'cinema/sprint':dusk,
+  'cinema/hello-tall':dusk,
+  'cinema/sprint-tall':dusk,
+  'cinema/nearby':jacaranda,
+  'cinema/nearby-tall':jacaranda,
+  'cinema/afterglow':eveningSky,
+  'cinema/glance':eveningSky,
+  'cinema/porch':lampHaze([[556,427,99],[839,480,66],[1006,329,75]]),
+  'cinema/umbrella':(g,t)=>{
+    g.save();
+    clip(g,[[0,0],[516,0],[439,424],[294,603],[244,900],[0,900]]);
+    streaks(g,t,103,-.08,.97);
+    shimmer(g,t,214,572,159,42,28);
+    g.restore();
+  },
+  'cinema/summer-rain':(g,t)=>{
+    streaks(g,t,129,-.11,1.01);
+    shimmer(g,t,658,417,320,155,46,-.02);
+  },
+  'cinema/tide':(g,t)=>shimmer(g,t,1366,301,242,178,43,.08),
+  'cinema/waves':(g,t)=>shimmer(g,t,798,279,227,274,58,-.098),
+  'cinema/coastline':(g,t)=>shimmer(g,t,959,386,104,87,33),
+  'cinema/stars':(g,t)=>dust(g,t,767,294,612,181,-103,35),
+  'cinema/boxes':(g,t)=>dust(g,t,596,423,305,267,-236,39),
+  'cinema/breakfast':(g,t)=>dust(g,t,793,306,352,264,-179,29),
+  'cinema/endless':(g,t)=>dust(g,t,926,403,511,305,-132,40),
   'california/lights':nightLights([
     [63,478],[154,601],[175,495],[177,362],[193,205],[301,100],[316,553],
     [332,206],[444,408],[475,242],[555,476],[573,268],[649,428],[750,500],
@@ -355,7 +397,7 @@ const scenes = {
 };
 
 function sceneKey(url) {
-  return String(url || '').split(/[?#]/)[0].match(/(?:^|\/)((?:art|california)\/[\w-]+)\.\w+$/)?.[1] || '';
+  return String(url || '').split(/[?#]/)[0].match(/(?:^|\/)((?:art|california|cinema)\/[\w-]+)\.\w+$/)?.[1] || '';
 }
 
 export function createAtmosphere(container) {
@@ -373,7 +415,7 @@ export function createAtmosphere(container) {
   let clock=0, transition=0, duration=1.32, inView=true, disposed=false;
 
   function illustration(key) {
-    return view && Array.from(view.querySelectorAll('img')).find(node=>sceneKey(node.src)===key);
+    return view && Array.from(view.querySelectorAll('img')).find(node=>sceneKey(node.dataset.art || node.src)===key);
   }
 
   function camera(layer) {
@@ -381,12 +423,15 @@ export function createAtmosphere(container) {
     const img = illustration(layer.key);
     if (img?.naturalWidth) {
       layer.aspect=img.naturalWidth / img.naturalHeight;
-      const position=getComputedStyle(img).objectPosition.split(' ');
+      const style=getComputedStyle(img);
+      layer.insets=parseFloat(style.paddingBottom)/img.clientHeight || 0;
+      const position=style.objectPosition.split(' ');
       layer.x=parseFloat(position[0])/100;
       layer.y=parseFloat(position[1])/100;
     }
-    const w=Math.max(width,height*layer.aspect), h=w/layer.aspect;
-    layer.transform=[w/W,0,0,h/H,(width-w)*layer.x,(height-h)*layer.y];
+    const vh=height*(1-(layer.insets||0));
+    const w=Math.max(width,vh*layer.aspect), h=w/layer.aspect;
+    layer.transform=[w/W,0,0,h/H,(width-w)*layer.x,(vh-h)*layer.y];
   }
 
   function cancel() {

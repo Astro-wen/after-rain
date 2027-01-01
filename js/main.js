@@ -1,6 +1,7 @@
 import {createWater} from './water.js';
 import {createSound} from './sound.js?v=6';
-import {createAtmosphere} from './atmosphere.js?v=4';
+import {createAtmosphere} from './atmosphere.js?v=7';
+import {createCinema} from './cinema.js?v=7';
 import {setupWish} from './wish.js';
 
 const $ = id => document.getElementById(id);
@@ -24,7 +25,7 @@ const wish=setupWish({
   letter:()=>showPaper(0),
   again:()=>render(0)
 });
-const prefs={size:100,pace:reduced.matches?4:2,autoPace:2,volume:50,manual:null,frame:0,latest:0};
+const prefs={size:100,pace:reduced.matches?4:2,autoPace:2,volume:50,manual:null,frame:0,latest:0,edition:0};
 const storage='reading:'+location.pathname;
 try {
   const saved=JSON.parse(localStorage.getItem(storage));
@@ -56,7 +57,7 @@ async function bytes(path) {
   throw Error('unavailable');
 }
 async function unseal(name){
-  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=6':''));
+  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=7':''));
   return crypto.subtle.decrypt({name:'AES-GCM',iv:value.slice(0,12),additionalData:new TextEncoder().encode(name)},key,value.slice(12));
 }
 const music=new Map();
@@ -73,17 +74,26 @@ function load(track){
 const sound=createSound({load,save,prefs,onError:toast});
 const frames=[], blocks=[], first=[], pages=[];
 let pos=0, running=false, busy=false, textMode=false, ended=false, auto=false;
-let typing=0, timer, activeImage='', artId=0, warm;
+let typing=0, timer;
+const cinema=createCinema({view,layer:$('montage'),air,unseal,source:sceneSource,reduced,dialog,notify:toast});
 const number=n=>String(n).padStart(2,'0');
 const current=()=>frames[pos];
 function flatten(){
+  cinema.configure(book.plates);
+  // Older bookmarks refer to the sentence before new passages were inserted.
+  const insertions=book.insertions||[];
+  for(const [at,count] of insertions.slice(prefs.edition)){
+    if(prefs.frame>=at)prefs.frame+=count;
+    if(prefs.latest>=at)prefs.latest+=count;
+  }
+  prefs.edition=insertions.length;
   book.chapters.forEach((chapter,ch)=>{
     first[ch]=frames.length;
     chapter.forEach(block=>{
       const b=blocks.length;
       blocks.push({from:frames.length,text:block.lines.join(''),art:block.art,ch});
       block.lines.forEach((text,j)=>frames.push({
-        text, ch, b, art:block.shots?.[j]||block.art, track:block.track||0, offset:block.offset??0
+        text, ch, b, cut:book.cuts?.[frames.length], art:block.shots?.[j]||block.art, track:block.track||0, offset:block.offset??0
       }));
     });
   });
@@ -94,7 +104,7 @@ function flatten(){
   sound.setTracks(book.tracks);
   const musicIndex=prefs.manual??current().track;
   load(book.tracks[musicIndex]).catch(()=>{});
-  background(current().art);
+  cinema.prime(current());
 }
 async function prepare(fragment){
   if(!fragment) return '请从收到的完整链接打开这封信。也可以把链接粘贴在这里。';
@@ -163,34 +173,15 @@ function submitLink(){
 click('paste',submitLink);
 $('private-link').addEventListener('keydown',e=>{if(e.key==='Enter') submitLink()});
 
-// Compose narrow screens separately when a wide shot loses its subject.
-portrait.addEventListener('change',()=>{
-  if(!current())return;
-  background(current().art);
+// A rotation can select a different portrait composition.
+function recompose(){
+  if(!running||!current()||textMode||ended)return;
+  cinema.cancel();
+  cinema.show(current());
   peek();
-});
-async function background(art){
-  const url=sceneSource(art);
-  if(activeImage===url)return;
-  activeImage=url;
-  const ticket=++artId;
-  const img=new Image();
-  img.alt='';
-  img.dataset.scene=url.split('/').pop().split('.')[0];
-  img.src=url;
-  try{await img.decode()}catch{
-    if(ticket!==artId)return;
-    img.src=art+'?retry=1';
-    try{await img.decode()}catch{if(ticket===artId)activeImage='';return}
-  }
-  if(ticket!==artId)return;
-  while(view.children.length>1)view.firstElementChild.remove();
-  view.append(img);
-  air.show(img.src);
-  const discard=()=>{if(view.lastElementChild===img) while(view.children.length>1)view.firstElementChild.remove()};
-  img.addEventListener('animationend',discard,{once:true});
-  setTimeout(discard,3700);
 }
+portrait.addEventListener('change',recompose);
+reduced.addEventListener('change',recompose);
 function peek(){
   if(pos>=frames.length-8)wish.preload();
   // Warm just the next cue. Keep compressed bytes until the actual cut.
@@ -198,13 +189,8 @@ function peek(){
     const change=frames.slice(pos+1,pos+3).find(f=>f.track!==current().track);
     if(change)load(book.tracks[change.track]).catch(()=>{});
   }
-  const upcoming=frames.slice(pos+1,pos+13).find(f=>f.art!==current().art);
-  if(!upcoming)return;
-  const url=sceneSource(upcoming.art);
-  if(warm?.getAttribute('src')===url)return;
-  warm=new Image();
-  warm.fetchPriority='low';
-  warm.src=url;
+  const upcoming=frames.slice(pos+1,pos+10).find(f=>f.art!==current().art||f.cut?.kind!==current().cut?.kind);
+  cinema.prime(upcoming);
 }
 function remember(){
   prefs.frame=pos;
@@ -217,7 +203,8 @@ function schedule(){
   if(pos===0) timer=setTimeout(()=>render(1),6500);
   else if(auto) {
     const period=([198,160,125,94,61][prefs.autoPace]||125);
-    timer=setTimeout(advance,1200+period*Math.max(12,current().text.length));
+    const minimum=({year:3450,drive:3550,arrival:2600})[current().cut?.kind]||0;
+    timer=setTimeout(advance,Math.max(minimum,1200+period*Math.max(12,current().text.length)));
   }
 }
 function setAuto(on){
@@ -249,7 +236,10 @@ function type(){
   const letters=Array.from(current().text.trim());
   const times=[];
   let total=0;
+  const seasons=current().cut?.kind==='year';
   for(const c of letters){
+    // Let the first pass through the year fall on the changes of season.
+    if(seasons) total=Math.max(total,({夏:760,秋:1570,冷:2430})[c]||0);
     times.push(total);
     total+=speed*(/[，、]/u.test(c)?2.7:/[？。！…\n]/u.test(c)?4.5:1);
   }
@@ -288,7 +278,7 @@ function render(to,instant=false){
   quote.hidden=!intro;
   topbar.hidden=intro;
   remember();
-  background(frame.art);
+  cinema.show(frame);
   sound.follow(frame);
   if(intro){
     epigraph();
@@ -320,6 +310,7 @@ function lastPage(){
   document.body.classList.remove('clean');
   if(pos!==frames.length-1)render(frames.length-1,true);
   ended=true;
+  cinema.cancel();
   cancelAnimationFrame(typing);typing=0;
   setAuto(false);
   stage.classList.add('ended');
@@ -378,7 +369,7 @@ function buildPaper(){
       section=el('section','page');
       const art=new Image();
       art.alt='';art.loading='lazy';art.decoding='async';
-      art.src=book.pages?.[block.ch]||block.art;
+      cinema.thumbnail(art,book.pages?.[block.ch]||block.art);
       section.append(art);
       if(block.ch)section.append(el('h2',null,number(block.ch)));
       frag.append(section);
@@ -421,6 +412,7 @@ function showPaper(at=pos){
   clearTimeout(timer);
   cancelAnimationFrame(typing);typing=0;
   textMode=true;
+  cinema.cancel();
   if(!pages.length)buildPaper();
   stage.hidden=true;
   $('paper').hidden=false;topbar.hidden=false;
@@ -490,7 +482,7 @@ function list(kind){
     row.classList.toggle('chosen',index?f.ch===current().ch:i===pos);
     if(index||!i||f.art!==frames[i-1].art){
       const pic=new Image();
-      pic.loading='lazy';pic.alt='';pic.src=index?(book.pages?.[f.ch]||f.art):f.art;
+      pic.loading='lazy';pic.alt='';cinema.thumbnail(pic,index?(book.pages?.[f.ch]||f.art):f.art);
       row.append(pic);
     }else row.append(el('small',null,number(f.ch)));
     if(index)row.append(el('small',null,number(f.ch)));
