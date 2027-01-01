@@ -1,0 +1,434 @@
+// Coordinates below belong to the illustration, not the viewport. The camera
+// applies the same object-fit crop as #view, even in a narrow portrait window.
+const W = 1600, H = 900, tau = 2 * Math.PI;
+const {sin, cos, abs, PI} = Math;
+const limit = v => Math.min(1, Math.max(0, v));
+const smooth = v => { const n = limit(v); return n*n*(3 - 2*n); };
+const fraction = n => n - Math.floor(n);
+const seed = i => fraction(sin(i * 97.443 + 18.13) * 18822.364);
+const pattern = Array.from({length:150}, (_,i) =>
+  Array.from({length:6}, (_,j) => seed(i * 6 + j)));
+
+function glow(g, x, y, rx, ry, color, opacity, angle = 0) {
+  if (opacity < .004) return;
+  g.save();
+  g.translate(x,y);
+  if (angle) g.rotate(angle);
+  g.scale(rx,ry);
+  const halo = g.createRadialGradient(0,0,0,0,0,1);
+  halo.addColorStop(0,color);
+  halo.addColorStop(.39,color + '84');
+  halo.addColorStop(1,color + '00');
+  g.globalAlpha *= opacity;
+  g.fillStyle = halo;
+  g.fillRect(-1,-1,2,2);
+  g.restore();
+}
+
+// A slanted shaft of light with dust drifting into and out of focus.
+function dust(g,t,x,y,rx,ry,slant,count=26) {
+  const alpha = g.globalAlpha;
+  g.fillStyle = '#fff8da';
+  for (let i=0;i<count;i++) {
+    const [a,b,c,d,e] = pattern[i];
+    const phase = t*(.018 + c*.024) + b;
+    const v = fraction(phase)*2 - 1;
+    const u = a*2 - 1 + .085*cos(phase*9 + 4*d);
+    const light = Math.max(0,1 - u*u - v*v);
+    const opacity = alpha * light * (.12 + .42*sin(phase*12 + d*8)**4);
+    if (opacity<.024) continue;
+    const px=x + u*rx + v*slant;
+    const py=y + v*ry + 7*sin(t*.56 + i);
+    const r=.74 + e*1.85;
+    g.globalAlpha=opacity;
+    if (r>2.2) glow(g,px,py,r*1.9,r*1.9,'#fff9da',.95);
+    else {
+      g.beginPath();
+      g.ellipse(px,py,r,.71*r,b*tau,0,tau);
+      g.fill();
+    }
+  }
+  g.globalAlpha=alpha;
+}
+
+// Reflected sunlight breaks into short, imperfectly aligned streaks.
+function shimmer(g,t,x,y,rx,ry,count=24,angle=0) {
+  const alpha=g.globalAlpha;
+  g.fillStyle='#ffffea';
+  for(let i=0;i<count;i++) {
+    const [a,b,c,d,e] = pattern[i];
+    const p=t*(.26 + .34*b) + c;
+    const size=sin(fraction(p)*PI)**6;
+    if (size<.04) continue;
+    const offset=Math.floor(p);
+    const u=fraction(a+offset*.38197)*2-1;
+    const v=fraction(d+offset*.623)*2-1;
+    const px=x + u*rx*(.65+.35*v) + 3*sin(t*1.7 + i);
+    const py=y + v*ry + .95*cos(t*2.6 + i);
+    const span=(2+e*6)*(.45+.55*size);
+    g.globalAlpha=alpha*size*(.38+.48*e);
+    g.save();
+    g.translate(px,py);
+    g.rotate(angle + .09*sin(i*23));
+    if (e>.72) glow(g,0,0,span*2.5,span,'#ffefb5',.56);
+    g.beginPath();
+    g.moveTo(-span,0);
+    g.quadraticCurveTo(-1,-.65,0,-1.05);
+    g.lineTo(span,0);
+    g.lineTo(1,1);
+    g.fill();
+    g.fillRect(-span*.71,2,span*.58,.68);
+    if (e>.9) {
+      g.beginPath();
+      g.moveTo(-.87,0);g.lineTo(0,-span*.68);g.lineTo(.85,0);g.lineTo(0,span*.68);
+      g.fill();
+    }
+    g.restore();
+  }
+  g.globalAlpha=alpha;
+}
+
+// Restrict the two kinds of rain to the exterior and the glass respectively.
+function clip(g,points) {
+  g.beginPath();
+  for(const [x,y] of points) g.lineTo(x,y);
+  g.closePath();
+  g.clip();
+}
+function omit(g,x,y,rx,ry) {
+  g.beginPath();
+  g.rect(0,0,W,H);
+  g.ellipse(x,y,rx,ry,0,0,tau);
+  g.clip('evenodd');
+}
+function streaks(g,t,count,angle,amount) {
+  const alpha=g.globalAlpha;
+  const wind=angle + .025*sin(t*.79);
+  const squall=.74+.19*sin(t*.87)+.07*cos(t*2.3);
+  g.strokeStyle='#d7ebff';
+  g.lineCap='round';
+  for(let i=0;i<count;i++) {
+    const [a,b,c,d,e] = pattern[i];
+    const p=fraction(t*(.42+.4*c)+b);
+    const y=p*980 - 40;
+    const x=a*1720 - 60 + (y-450)*wind + 8*sin(t*.8+d*5);
+    const len=10+e*42;
+    g.globalAlpha=alpha*amount*squall*(.055+.23*d*d)*sin(PI*p);
+    g.lineWidth=.64 + c*.78;
+    g.beginPath();
+    g.moveTo(x,y);
+    g.lineTo(x+wind*len,y+len);
+    g.stroke();
+  }
+  g.globalAlpha=alpha;
+}
+
+function glass(g,t,x,w,height) {
+  const alpha=g.globalAlpha;
+  for(let i=0;i<23;i++) {
+    const [a,b,c,d,e]=pattern[i];
+    const age=fraction(t*(.065+.075*d)+b);
+    const r=1.26+1.82*c;
+    // A bead sticks briefly to the pane, then accelerates again.
+    const y=height*(age-.65*sin(age*tau)/tau);
+    const px=x+a*w+2*sin(11*age+e*tau);
+    const len=Math.min(110, y)*(.2+.8*sin(age*PI)**3);
+    g.globalAlpha=alpha*sin(age*PI)*(.28+.45*e);
+    const trace=g.createLinearGradient(px,y-len,px,y);
+    trace.addColorStop(0,'#ffffff00');
+    trace.addColorStop(1,'#f4fcff78');
+    g.strokeStyle=trace;
+    g.lineWidth=.7 + .42*c;
+    g.beginPath();
+    g.moveTo(px-1.4,y-len);
+    g.bezierCurveTo(px-2,y-.6*len,px+2.2,y-.26*len,px,y);
+    g.stroke();
+    g.beginPath();
+    g.ellipse(px,y,r,r*1.48,0,0,tau);
+    g.fillStyle='#205a7f50';
+    g.fill();
+    g.strokeStyle='#f7ffffdc';
+    g.beginPath();
+    g.arc(px,y+.37*r,.86*r,.26,2.5);
+    g.stroke();
+    g.fillStyle='#ffffffc4';
+    g.fillRect(px-.5*r,y-r,.6*r,.6*r);
+  }
+  g.globalAlpha=alpha;
+}
+
+function brightWindow(g,t) {
+  g.save();
+  // Curtain edges, mullions and the flowers standing in front of the glass.
+  clip(g,[[486,0],[1346,0],[1447,627],[329,602]]);
+  g.beginPath();
+  g.rect(0,0,W,H);
+  g.rect(0,175,W,32);
+  g.clip('evenodd');
+  for(const [x1,x2] of [[659,683],[943,967],[1229,1253]]) {
+    g.beginPath();g.rect(0,0,W,H);g.rect(x1,0,x2-x1,H);g.clip('evenodd');
+  }
+  omit(g,1032,445,219,133);
+  omit(g,1041,605,90,109);
+  streaks(g,t,131,-.051,.94);
+  glass(g,t,350,1080,621);
+  g.restore();
+}
+
+function rainyLane(g,t) {
+  g.save();
+  clip(g,[[725,89],[1192,0],[1428,0],[1583,559],[1524,900],[725,837]]);
+  streaks(g,t,125,-.092,1.08);
+  g.restore();
+  g.save();
+  clip(g,[[215,160],[653,54],[653,812],[215,708]]);
+  g.beginPath();
+  g.rect(0,0,W,H);g.rect(387,0,33,H);g.clip('evenodd');
+  glass(g,t,215,430,777);
+  g.restore();
+}
+
+function flakes(g,t) {
+  const alpha=g.globalAlpha;
+  const breeze=24*sin(t*.47);
+  g.fillStyle='#f6f9ff';
+  for(let i=0;i<114;i++) {
+    const [a,b,c,d,e]=pattern[i];
+    const near=c*c, r=.71+near*2.6;
+    const p=fraction(b+t*(.029+.076*near));
+    const y=p*H;
+    const x=a*1760-80 + (p-.5)*119 + (12+near*28)*sin(t*(.67+d*.37)+d*11) + breeze;
+    const fade=smooth(p*13)*smooth((1-p)*7)*(.23+.52*e);
+    g.globalAlpha=alpha*fade;
+    if(near>.67) glow(g,x,y,2*r,2.5*r,'#fffdf8',.98);
+    else {
+      g.beginPath();
+      g.ellipse(x,y,r,r*(1.08+.4*d),-.31,0,tau);
+      g.fill();
+    }
+  }
+  g.globalAlpha=alpha;
+}
+
+// A few asymmetrical petals turn edge-on as they fall past the trees.
+function falling(g,t,autumn=false) {
+  for(let i=0;i<(autumn?5:8);i++) {
+    const [a,b,c,d,e]=pattern[i+9];
+    const life=t*(.053+.04*d)+a;
+    const p=fraction(life);
+    const phase=b*tau + t*(.92+.7*e);
+    const x=90+fraction(c+Math.floor(life)*.379)*1200 + p*292 + 74*sin(phase) + 35*sin(t*.7);
+    const y=56 + p*751 - 24*sin(phase*1.67);
+    const r=(.51+e*.75)*(autumn?1.2:1);
+    g.save();
+    g.translate(x,y);
+    g.rotate(.29 + .85*sin(phase*1.13));
+    g.scale(r,r*(.11+.89*abs(sin(phase*1.52))));
+    g.globalAlpha*=smooth(p*7)*smooth((1-p)*5)*(.56+.31*e);
+    g.fillStyle=autumn?'#f8b94e':'#ffe8ed';
+    g.beginPath();
+    g.moveTo(-7,1);
+    g.bezierCurveTo(-4,-4,3,-6,7,-2);
+    g.lineTo(autumn?10:5,0);
+    g.lineTo(7,1);
+    g.bezierCurveTo(3,5,-4,4,-7,1);
+    g.fill();
+    g.fillStyle=autumn?'#b17526af':'#ef9eb38a';
+    g.beginPath();
+    g.moveTo(-7,1);
+    g.quadraticCurveTo(-1,1,7,0);
+    g.bezierCurveTo(3,5,-4,4,-7,1);
+    g.fill();
+    g.restore();
+  }
+}
+
+function club(g,t) {
+  // Illumination follows the painted lamps and audience lights. The mic and
+  // the silhouettes stay put; only pools of light in the haze change.
+  const a=.5+.5*sin(.94*t), b=.5+.5*cos(.79*t+1);
+  for(const [x,y,angle,p] of [[399,86,.16,a],[1354,77,.31,b]]) {
+    glow(g,x,y,135,75,'#d2b6ff',.07+.14*p);
+    glow(g,x-38,y+136,127,226,'#a89afa',.045+.15*p,angle);
+    glow(g,x,y,52,15,'#fff5fc',.055+.21*p);
+  }
+  for(const x of [573,1050]) glow(g,x,274,110,94,'#ffc397',.03+.078*b);
+  for(const [x,y,tilt] of [[258,643,.24],[900,638,-.26],[1352,617,.49],[532,465,.25],[1134,480,.1]]) {
+    glow(g,x,y,46,97,'#ffdce1',.04+.08*(1+sin(x+t*1.27)),tilt);
+  }
+  dust(g,t,394,199,129,143,-22,17);
+  dust(g,t,1314,232,97,159,-49,17);
+}
+
+const scenes = {
+  'art/rain':brightWindow,
+  'extras/rain':rainyLane,
+  'extras/street':(g,t)=>streaks(g,t,132,-.074,.87),
+  'extras/hydrangea':(g,t)=>streaks(g,t,89,-.083,.69),
+  'extras/winter':flakes,
+  'extras/spring':falling,
+  'scenes/campus':falling,
+  'extras/autumn':(g,t)=>falling(g,t,true),
+  'art/club':club,
+  'art/lake':(g,t)=>{
+    shimmer(g,t,326,323,201,114,15,-.19);
+    shimmer(g,t+2,1294,621,262,206,32,-.15);
+    shimmer(g,t+5,756,470,204,139,9,-.13);
+  },
+  'scenes/dusk':(g,t)=>shimmer(g,t,1042,599,87,91,21),
+  'scenes/coast':(g,t)=>shimmer(g,t,821,446,160,55,18),
+  'extras/clouds':(g,t)=>shimmer(g,t,898,769,184,88,41),
+  'extras/breakfast':(g,t)=>shimmer(g,t,1338,462,155,65),
+  'extras/blue':(g,t)=>shimmer(g,t,1271,576,102,57,14),
+  'art/bouquet':(g,t)=>dust(g,t,955,308,397,293,-249,39),
+  'art/violet':(g,t)=>dust(g,t,688,321,603,276,-159,31),
+  'art/empty':(g,t)=>dust(g,t,693,480,354,318,-271,46),
+  'art/lived':(g,t)=>dust(g,t,758,504,323,282,-301,49),
+  'art/field':(g,t)=>dust(g,t,607,683,430,127,-42,28),
+  'art/supper':(g,t)=>dust(g,t,731,251,187,185,0,21),
+  'extras/studio':(g,t)=>dust(g,t,451,464,251,187,-76,27),
+  'extras/haven':(g,t)=>dust(g,t,901,456,423,330,-170,36),
+  'extras/kitchen':(g,t)=>dust(g,t,599,453,427,326,231,46),
+  'extras/summer':(g,t)=>dust(g,t,529,558,422,137,-38,33),
+  'extras/silver':(g,t)=>dust(g,t,704,554,387,194,47,22),
+  'scenes/meadow':(g,t)=>dust(g,t,804,563,474,195,-113,31),
+  'scenes/flowers':(g,t)=>dust(g,t,795,437,326,346,-226,47)
+};
+
+function sceneKey(url) {
+  return String(url || '').split(/[?#]/)[0].match(/(?:^|\/)((?:art|scenes|extras)\/[\w-]+)\.\w+$/)?.[1] || '';
+}
+
+export function createAtmosphere(container) {
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d', {alpha:true});
+  if (!g) return {show(){},destroy(){}};
+  const root = container.closest('#stage') || container.parentElement;
+  const view = root?.querySelector('#view');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  canvas.setAttribute('aria-hidden','true');
+  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';
+  canvas.width=canvas.height=1;
+  container.append(canvas);
+  let previous, current, lastKey, width, height, frame, timer, previousTick;
+  let clock=0, transition=0, duration=1.32, inView=true, disposed=false;
+
+  function camera(layer) {
+    if (!layer) return;
+    const img = view && Array.from(view.querySelectorAll('img')).find(node=>sceneKey(node.src)===layer.key);
+    if (img?.naturalWidth) {
+      layer.aspect=img.naturalWidth / img.naturalHeight;
+      const position=getComputedStyle(img).objectPosition.split(' ');
+      layer.x=parseFloat(position[0])/100;
+      layer.y=parseFloat(position[1])/100;
+    }
+    const w=Math.max(width,height*layer.aspect), h=w/layer.aspect;
+    layer.transform=[w/W,0,0,h/H,(width-w)*layer.x,(height-h)*layer.y];
+  }
+
+  function cancel() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    previousTick=0;
+  }
+  function sleep() {
+    cancel();
+    // Dropping the backing store also clears any remaining light or rain.
+    if (canvas.width>1 || canvas.height>1) canvas.width=canvas.height=1;
+  }
+  function paint(layer,alpha) {
+    if(!layer || alpha<.001)return;
+    g.setTransform(...layer.transform);
+    g.globalAlpha=alpha;
+    layer.draw(g,clock);
+  }
+  function tick(now) {
+    if (disposed || document.hidden || motion.matches) return sleep();
+    const dt=previousTick?Math.min(.11,(now-previousTick)/1000):0;
+    previousTick=now;
+    clock+=dt;
+    transition+=dt;
+    g.setTransform(1,0,0,1,0,0);
+    g.clearRect(0,0,width,height);
+    if (previous) {
+      const opacity=previous.initial*(1-smooth(transition/.96));
+      if (opacity<.001) previous=null;
+      else paint(previous,opacity);
+    }
+    if (current) {
+      current.alpha=smooth(transition/duration);
+      paint(current,current.alpha);
+    }
+    if (!current && !previous) return sleep();
+    // Don't wake at the native refresh rate of a 120 Hz phone.
+    timer=setTimeout(()=>{frame=requestAnimationFrame(tick)}, 33);
+  }
+
+  function refresh() {
+    if (disposed) return;
+    cancel();
+    if ((!current && !previous) || !inView || motion.matches || document.hidden ||
+        container.closest('[hidden],#stage.ended') || !container.clientWidth || !container.clientHeight ||
+        getComputedStyle(container).visibility!=='visible') return sleep();
+    const w=container.clientWidth,h=container.clientHeight;
+    const dpr=Math.min(window.devicePixelRatio || 1,1.5,Math.sqrt(1700000/(w*h)));
+    width=Math.max(1,Math.round(w*dpr));
+    height=Math.max(1,Math.round(h*dpr));
+    if (canvas.width!==width) canvas.width=width;
+    if (canvas.height!==height) canvas.height=height;
+    camera(previous);
+    camera(current);
+    frame=requestAnimationFrame(tick);
+  }
+
+  function show(url) {
+    if (disposed) return;
+    const key=sceneKey(url);
+    if (lastKey===key)return;
+    lastKey=key;
+    if (current) {
+      current.initial=current.alpha;
+      previous=current;
+    } else if (previous) previous.initial*=1-smooth(transition/.96);
+    transition=0;
+    duration=key==='art/club'||key==='art/bouquet'?1.85:1.32;
+    current = scenes[key] ? {
+      key,draw:scenes[key],alpha:0,aspect:W/H,x:.5,y:.5
+    } : null;
+    refresh();
+  }
+
+  const mutations=new MutationObserver(refresh);
+  const attributes={attributes:true,attributeFilter:['class','hidden','style']};
+  mutations.observe(container,attributes);
+  if (root) mutations.observe(root,attributes);
+  if (view) mutations.observe(view,{childList:true});
+  view?.addEventListener('load',refresh,true);
+  const resize=window.ResizeObserver && new ResizeObserver(refresh);
+  resize?.observe(container);
+  const intersection=window.IntersectionObserver && new IntersectionObserver(([entry])=>{
+    inView=entry.isIntersecting;
+    refresh();
+  });
+  intersection?.observe(container);
+  window.addEventListener('resize',refresh,{passive:true});
+  document.addEventListener('visibilitychange',refresh);
+  if (motion.addEventListener) motion.addEventListener('change',refresh);
+  else motion.addListener(refresh);
+
+  function destroy() {
+    if(disposed)return;
+    disposed=true;
+    sleep();
+    mutations.disconnect();
+    resize?.disconnect();
+    intersection?.disconnect();
+    view?.removeEventListener('load',refresh,true);
+    window.removeEventListener('resize',refresh);
+    document.removeEventListener('visibilitychange',refresh);
+    if (motion.removeEventListener) motion.removeEventListener('change',refresh);
+    else motion.removeListener(refresh);
+    canvas.remove();
+  }
+  return {show,destroy};
+}

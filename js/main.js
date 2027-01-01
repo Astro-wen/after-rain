@@ -1,5 +1,7 @@
 import {createWater} from './water.js';
 import {createSound} from './sound.js';
+import {createAtmosphere} from './atmosphere.js';
+import {setupWish} from './wish.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -14,6 +16,12 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const stage=$('stage'), topbar=document.querySelector('.top'), view=$('view'), passage=$('passage');
 const dialog=$('popup'), scroll=$('manuscript'), quote=$('quote'), entry=$('entry');
 const water=createWater($('water'));
+const air=createAtmosphere($('atmosphere'));
+const wish=setupWish({
+  back:()=>render(frames.length-1,true),
+  letter:()=>showPaper(0),
+  again:()=>render(0)
+});
 const prefs={size:100,pace:reduced.matches?4:2,autoPace:2,volume:50,manual:null,frame:0,latest:0};
 const storage='reading:'+location.pathname;
 try {
@@ -32,12 +40,21 @@ function toast(message){
 // The URL fragment and the CryptoKey stay in this page's memory.
 let key, book;
 async function bytes(path) {
-  const res=await fetch(path, {referrerPolicy:'no-referrer',credentials:'omit'});
-  if(!res.ok) throw Error('unavailable');
-  return res.arrayBuffer();
+  for(let attempt=0;attempt<3;attempt++){
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),attempt?45000:14000);
+    try{
+      const res=await fetch(path, {referrerPolicy:'no-referrer',credentials:'omit',
+        signal:controller.signal, cache:attempt?'reload':'default'});
+      if(res.ok)return await res.arrayBuffer();
+    }catch{ /* Retry transient connection failures without stopping the reader. */ }
+    finally{clearTimeout(timeout)}
+    await wait(250*(attempt+1));
+  }
+  throw Error('unavailable');
 }
 async function unseal(name){
-  const value=await bytes('data/'+name+'.bin');
+  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=3':''));
   return crypto.subtle.decrypt({name:'AES-GCM',iv:value.slice(0,12),additionalData:new TextEncoder().encode(name)},key,value.slice(12));
 }
 const music=new Map();
@@ -83,7 +100,7 @@ async function prepare(fragment){
   try{
     if(!/^[A-Za-z0-9_-]{43}$/.test(fragment)) throw Error('invalid');
     const source=atob(fragment.replaceAll('-','+').replaceAll('_','/')+'=');
-    key=await crypto.subtle.importKey('raw',Uint8Array.from(source,c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+    key=await crypto.subtle.importKey('raw',Uint8Array.from(source,c=>c.charCodeAt(0)),'AES-GCM',false,['encrypt','decrypt']);
     const decrypted=await unseal('letter');
     book=JSON.parse(new TextDecoder().decode(decrypted));
     flatten();
@@ -102,7 +119,10 @@ async function enter(){
   const reducedNow=reduced.matches;
   const animation=water.splash(.5,.46);
   const pause=wait(reducedNow?100:920);
+  const slow=setTimeout(()=>{if(!running)toast('正在打开信件…')},2500);
   const status=await ready;
+  clearTimeout(slow);
+  $('tip').hidden=true;
   if(status){
     await animation;
     entry.classList.remove('leaving');
@@ -149,15 +169,21 @@ async function background(url){
   img.alt='';
   img.dataset.scene=url.split('/').pop().split('.')[0];
   img.src=url;
-  try{await img.decode()}catch{if(ticket===artId) activeImage='';return}
+  try{await img.decode()}catch{
+    if(ticket!==artId)return;
+    img.src=url+'?retry=1';
+    try{await img.decode()}catch{if(ticket===artId)activeImage='';return}
+  }
   if(ticket!==artId)return;
   while(view.children.length>1)view.firstElementChild.remove();
   view.append(img);
+  air.show(url);
   const discard=()=>{if(view.lastElementChild===img) while(view.children.length>1)view.firstElementChild.remove()};
   img.addEventListener('animationend',discard,{once:true});
   setTimeout(discard,3700);
 }
 function peek(){
+  if(pos>=frames.length-8)wish.preload();
   const upcoming=frames.slice(pos+1,pos+13).find(f=>f.art!==current().art);
   if(!upcoming||warm?.getAttribute('src')===upcoming.art)return;
   warm=new Image();
@@ -209,7 +235,7 @@ function type(){
   let total=0;
   for(const c of letters){
     times.push(total);
-    total+=speed*(/[，、；]/u.test(c)?2.7:/[？。！…\n]/u.test(c)?4.5:1);
+    total+=speed*(/[，、]/u.test(c)?2.7:/[？。！…\n]/u.test(c)?4.5:1);
   }
   const start=performance.now();
   let count=0;
@@ -231,6 +257,7 @@ function epigraph(){
 function render(to,instant=false){
   clearTimeout(timer);
   cancelAnimationFrame(typing);typing=0;
+  const changed=frames[to]?.art!==current()?.art;
   pos=Math.min(frames.length-1,Math.max(0,to));
   const frame=current();
   ended=false;
@@ -239,6 +266,9 @@ function render(to,instant=false){
   stage.classList.toggle('intro',intro);
   $('letterbox').hidden=intro;
   $('final').hidden=true;
+  $('turn').classList.toggle('call',pos===frames.length-1);
+  $('turn').setAttribute('aria-label',pos===frames.length-1?'写下心愿':'下一句');
+  $('letterbox').classList.toggle('swap',changed);
   quote.hidden=!intro;
   topbar.hidden=intro;
   remember();
@@ -253,9 +283,9 @@ function render(to,instant=false){
       n.className=i+1===frame.ch?'on':i+1<frame.ch?'past':'';
     });
     // Measure full copy before the first character to keep the text anchored.
+    passage.style.height='auto';
     passage.textContent=frame.text.trim();
     fit();
-    passage.style.height='auto';
     passage.style.height=(passage.getBoundingClientRect().height+.5)+'px';
     if(instant)finish();else type();
   }
@@ -269,18 +299,17 @@ function resizing(){
 window.addEventListener('resize',resizing);
 document.fonts.ready.then(resizing);
 function lastPage(){
+  if(dialog.open)dialog.close();
+  if(textMode)hidePaper(frames.length-1);
+  document.body.classList.remove('clean');
+  if(pos!==frames.length-1)render(frames.length-1,true);
   ended=true;
+  cancelAnimationFrame(typing);typing=0;
   setAuto(false);
   stage.classList.add('ended');
   $('letterbox').hidden=true;
-  const final=$('final');
-  const restart=el('button',null,'从头阅读'), read=el('button',null,'读整封信');
-  restart.onclick=()=>render(0);
-  read.onclick=()=>showPaper(0);
-  const choices=el('div');
-  choices.append(restart,read);
-  final.replaceChildren(el('p',null,current().text),choices);
-  final.hidden=false;
+  topbar.hidden=false;
+  wish.open(key,book.speaker);
 }
 function advance(){
   if(!running||dialog.open||textMode)return;
@@ -297,6 +326,7 @@ function back(){
   render(ended?pos:Math.max(0,pos-1),true);
 }
 function clean(){
+  if(ended)return;
   document.body.classList.toggle('clean');
   schedule();
 }
@@ -304,6 +334,11 @@ click('advance',advance);
 click('previous',back);
 click('turn',advance);
 click('auto',()=>setAuto(!auto));
+for(const id of ['previous','auto','turn','clean','full']){
+  click(id,event=>{
+    if(event.detail>0&&!textMode&&!ended)$('advance').focus({preventScroll:true});
+  });
+}
 click('clean',clean);
 click('read',()=>showPaper());
 click('paper-exit',()=>hidePaper());
@@ -339,8 +374,13 @@ function buildPaper(){
     pages.push(p);
   }
   scroll.append(frag);
+  const invite=el('button',null,'写下心愿');
+  invite.id='paper-wish';
+  invite.insertAdjacentHTML('afterbegin','<svg><use href="#i-quill"/></svg>');
+  invite.onclick=lastPage;
+  scroll.append(invite);
 }
-let marked=-1;
+let marked=-1, paperSpot=null;
 function mark(b){
   if(b===marked)return;
   if(marked>=0)pages[marked].classList.remove('mark');
@@ -349,17 +389,18 @@ function mark(b){
   $('page-num').textContent=number(blocks[b].ch);
 }
 let seekLock=false;
-function seekPaper(frame){
+function seekPaper(frame,restore=false){
   pos=frame;
   mark(current().b);
   seekLock=true;
   const target=pages[current().b].getBoundingClientRect().top+scroll.scrollTop;
-  scroll.scrollTop=pos?target-scroll.clientHeight*.32:0;
+  scroll.scrollTop=restore&&paperSpot?.frame===frame?target+paperSpot.offset:(pos?target-scroll.clientHeight*.32:0);
   sound.follow(current().track);
   remember();
   requestAnimationFrame(()=>requestAnimationFrame(()=>seekLock=false));
 }
 function showPaper(at=pos){
+  if(ended){ended=false;stage.classList.remove('ended');$('final').hidden=true}
   setAuto(false);
   clearTimeout(timer);
   cancelAnimationFrame(typing);typing=0;
@@ -368,15 +409,17 @@ function showPaper(at=pos){
   stage.hidden=true;
   $('paper').hidden=false;topbar.hidden=false;
   document.body.classList.add('reading');
-  seekPaper(at);
+  seekPaper(at,at!==0);
   scroll.focus({preventScroll:true});
 }
 function hidePaper(at=pos){
+  paperSpot={frame:pos,offset:-pages[marked].getBoundingClientRect().top};
   textMode=false;
   $('paper').hidden=true;
   stage.hidden=false;
   document.body.classList.remove('reading');
   render(at,true);
+  $('advance').focus({preventScroll:true});
 }
 let scrollFrame;
 scroll.addEventListener('scroll',()=>{
@@ -405,6 +448,7 @@ scroll.addEventListener('scroll',()=>{
 const labels={options:'阅读设置',music:'音乐',log:'回看',index:'目录',key:'收信'};
 function showDialog(kind){
   clearTimeout(timer);
+  if(running&&!ended)(textMode?scroll:$('advance')).focus({preventScroll:true});
   $('popup-title').textContent=labels[kind];
   dialog.dataset.kind=kind;
   for(const panel of $('panels').children)panel.hidden=panel.id!==(kind+'-panel');
@@ -416,6 +460,7 @@ function showDialog(kind){
 }
 function jump(i){
   dialog.close();
+  document.body.classList.remove('clean');
   if(textMode)seekPaper(i);
   else {setAuto(false);render(i,true)}
 }
@@ -437,6 +482,12 @@ function list(kind){
     row.onclick=()=>jump(i);
     frag.append(row);
   }
+  if(index){
+    const card=el('button','wish-shortcut','写下心愿');
+    card.insertAdjacentHTML('afterbegin','<svg><use href="#i-quill"/></svg>');
+    card.onclick=lastPage;
+    frag.append(card);
+  }
   $(kind+'-panel').replaceChildren(frag);
 }
 for(const [button,kind] of Object.entries({log:'log',chapters:'index','paper-index':'index',song:'music',options:'options'})){
@@ -448,9 +499,9 @@ dialog.addEventListener('click',e=>{
   if(e.target===dialog&&(e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom))dialog.close();
 });
 dialog.addEventListener('close',()=>{
-  if(!running)return;
+  if(!running||ended)return;
   schedule();
-  if(!textMode)$('advance').focus({preventScroll:true});
+  (textMode?scroll:$('advance')).focus({preventScroll:true});
 });
 function settings(){
   document.documentElement.style.setProperty('--size',prefs.size/100);
@@ -471,6 +522,13 @@ settings();
 window.addEventListener('keydown',e=>{
   if(dialog.open||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
   if(!running)return;
+  if(ended&&!textMode){
+    if(e.key==='Escape'){
+      if(document.activeElement===$('wish'))$('wish').blur();
+      else render(frames.length-1,true);
+    }
+    return;
+  }
   if(textMode){
     if(e.key==='Escape'){ e.preventDefault();hidePaper() }
     return;
@@ -486,7 +544,7 @@ window.addEventListener('keydown',e=>{
 });
 let wheelAt=0;
 stage.addEventListener('wheel',e=>{
-  if(Math.abs(e.deltaY)<12||!running||dialog.open||textMode||performance.now()-wheelAt<500)return;
+  if(Math.abs(e.deltaY)<12||!running||dialog.open||textMode||ended||performance.now()-wheelAt<500)return;
   wheelAt=performance.now();
   if(e.deltaY<0)showDialog('log');else advance();
 },{passive:true});
