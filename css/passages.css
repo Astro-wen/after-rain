@@ -1,0 +1,33 @@
+/* The chapter number and its rules keep the reader's existing 1.9 s cadence. */
+#chapter-transition .folio svg.passage-mark {
+  width:.57em;height:.57em;overflow:visible;
+  fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;
+  animation:trace-mark 1.9s ease both;
+  filter:drop-shadow(0 1px 4px #09182b) drop-shadow(0 0 9px currentColor);
+}
+@keyframes trace-mark {
+  0%,20%{transform:translateY(.13em) scale(.64);opacity:0}
+  46%,72%{transform:none;opacity:1}
+  96%,100%{transform:translateY(-.06em) scale(.90);opacity:0}
+}
+#chapter-transition[data-chapter="2"]::before {
+  background:radial-gradient(ellipse at 50% 38%,#4929329c,#7f4c284d 40%,#1f1123cf);
+}
+#chapter-transition[data-chapter="3"]::before {
+  background:linear-gradient(110deg,#143c6585,#0f173cb8 50%,#64374870);
+}
+#chapter-transition[data-chapter="4"]::before {
+  background:radial-gradient(ellipse at 50% 60%,#4d2c2980,#191e3ab8 59%,#060d26b3);
+}
+#chapter-transition[data-chapter="5"]::before {
+  background:radial-gradient(ellipse at 50% 55%,#30294e98,#14395399 60%,#10182eb0);
+}
+#chapter-transition[data-chapter="6"]::before {
+  background:linear-gradient(155deg,#143c6866,#143159a8 45%,#3260856e 70%,#432a587d);
+}
+#chapter-transition[data-chapter="7"]::before {
+  background:linear-gradient(103deg,#131329c2,#35253589 49%,#2c222c9e 65%,#101525b8);
+}
+#chapter-transition[data-chapter="8"]::before {
+  background:linear-gradient(#071433b0,#172457a3 48%,#39427379 60%,#071a3bc7);
+}

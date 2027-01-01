@@ -6,6 +6,8 @@
 
 ## 音乐
 
+过场中的短配乐、人声和环境音效使用 OpenAI Sound 原创，经过剪辑、混音和淡化处理。
+
 九首原创纯音乐使用 OpenAI Sound 生成，经过音量平衡和首尾淡化处理。文件名为 `day`、`night`、`home`、`chance`、`dusk`、`aisles`、`rainfall`、`bloom` 和 `tomorrow`，均为 MP3。
 
 `one.mp3` 为萨蒂（Erik Satie）的《Gymnopédie No. 1》，依据[法国国家图书馆所藏的 1895 年公版谱本](https://gallica.bnf.fr/ark:/12148/btv1b520000770)编排并渲染。

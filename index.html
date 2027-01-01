@@ -11,18 +11,27 @@
   <link rel="icon" href="assets/drop.svg">
   <link rel="preload" as="image" href="assets/art/lake.webp">
   <link rel="modulepreload" href="js/water.js?v=11">
-  <link rel="modulepreload" href="js/sound.js?v=6">
+  <link rel="modulepreload" href="js/sound.js?v=12">
+  <link rel="modulepreload" href="js/passages.js?v=12">
+  <link rel="modulepreload" href="js/echo.js?v=12">
   <link rel="modulepreload" href="js/atmosphere.js?v=7">
   <link rel="modulepreload" href="js/cinema.js?v=8">
   <link rel="modulepreload" href="js/wish.js">
   <link rel="stylesheet" href="css/main.css?v=11">
   <link rel="stylesheet" href="css/cinema.css?v=9">
   <link rel="stylesheet" href="css/wish.css">
-  <script src="js/main.js?v=11" type="module"></script>
+  <link rel="stylesheet" href="css/passages.css?v=12">
+  <link rel="stylesheet" href="css/echo.css?v=12">
+  <script src="js/main.js?v=12" type="module"></script>
 </head>
 <body>
 <svg aria-hidden="true" class="svgdefs" xmlns="http://www.w3.org/2000/svg">
  <defs>
+  <filter id="tracking" color-interpolation-filters="sRGB" x="-5%" y="-5%" width="110%" height="110%">
+   <feTurbulence baseFrequency=".002 .075" type="fractalNoise" numOctaves="1" seed="16" result="noise"/>
+   <feColorMatrix in="noise" values="1 0 0 0 0  0 0 0 0 .5  0 0 1 0 0  0 0 0 0 1"/>
+   <feDisplacementMap in="SourceGraphic" scale="56" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
   <symbol id="i-ear" viewBox="0 0 24 24"><path d="M3 14v-3a9 9 0 0 1 18 0v3M7 12H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2zm10 0h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2z"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
@@ -51,6 +60,10 @@
   <div id="montage" aria-hidden="true"></div>
   <div id="mood" aria-hidden="true"></div>
   <div id="advance" tabindex="0" role="button" aria-label="继续阅读"></div>
+  <aside id="cue-note" hidden>
+    <span>下一幕有争吵声、医疗画面和失真效果</span>
+    <button id="omit" type="button">跳过回忆<svg><use href="#i-auto"/></svg></button>
+  </aside>
   <div id="quote" hidden aria-live="polite"></div>
   <div id="letterbox" hidden>
     <div class="speaker"><svg class="flower"><use href="#i-blossom"/></svg><span id="speaker"></span><i></i></div>
@@ -136,12 +149,28 @@
 <div id="entry">
  <img id="cover-art" src="assets/art/lake.webp" fetchpriority="high" alt="">
  <canvas id="water" aria-hidden="true"></canvas>
- <button id="touch" aria-label="轻触水面，开始阅读">
-   <span class="invite"><i></i><span>轻触水面</span><i></i></span>
-   <span class="listen"><svg><use href="#i-ear"/></svg>建议佩戴耳机</span>
- </button>
+ <form id="threshold" autocomplete="off" novalidate>
+  <fieldset>
+    <legend>请输入你的出生年月日</legend>
+    <div class="date-fields">
+     <label><input id="year" type="text" aria-label="出生年份" inputmode="numeric" enterkeyhint="next" placeholder="YYYY" spellcheck="false" autocomplete="off">年</label>
+     <label><input id="month" type="text" aria-label="出生月份" inputmode="numeric" enterkeyhint="next" placeholder="MM" spellcheck="false" autocomplete="off">月</label>
+     <label><input id="day" type="text" aria-label="出生日期" inputmode="numeric" enterkeyhint="go" placeholder="DD" spellcheck="false" autocomplete="off">日</label>
+    </div>
+    <p id="entry-feedback" role="status"></p>
+    <button id="touch" type="submit" aria-label="轻触水面，开始阅读">
+     <span class="invite"><i></i><span>轻触水面</span><i></i></span>
+    </button>
+  </fieldset>
+ </form>
+ <span class="listen"><svg><use href="#i-ear"/></svg>建议佩戴耳机</span>
  <noscript>请开启 JavaScript 后重新打开这封信。</noscript>
 </div>
+<section id="signal" hidden role="dialog" aria-modal="true" aria-label="片段">
+ <canvas aria-hidden="true"></canvas>
+ <p id="question" role="status"></p>
+ <button id="leave-signal" type="button"><span>跳过</span><svg><use href="#i-auto"/></svg></button>
+</section>
 <dialog id="popup" aria-labelledby="popup-title">
  <div class="sheet-head"><h2 id="popup-title"></h2><button id="dismiss" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
  <div id="panels">

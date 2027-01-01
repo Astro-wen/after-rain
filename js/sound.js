@@ -40,7 +40,7 @@ export function createSound({load, save, prefs, onError}) {
   const score = byId('score'), single = byId('single'), note = byId('sound-note');
   const song = byId('song'), tune = byId('tune');
   let tracks = [], scene = {track:0, offset:0}, active = false, paused = false, failed = false;
-  let ctx, master, voice, pending, revision = 0, fadeEnd = 0;
+  let ctx, master, bed, voice, pending, revision = 0, fadeEnd = 0;
   let decoding = Promise.resolve();
   prefs.volume = Number.isFinite(prefs.volume) ? Math.max(0, Math.min(prefs.volume, 100)) : 50;
   prefs.manual ??= null;
@@ -88,6 +88,8 @@ export function createSound({load, save, prefs, onError}) {
         master = ctx.createGain();
         master.gain.value = level();
         master.connect(ctx.destination);
+        bed = ctx.createGain();
+        bed.connect(master);
         ctx.onstatechange = render;
       } catch { fail(); return; }
     }
@@ -99,9 +101,47 @@ export function createSound({load, save, prefs, onError}) {
   }
 
   function unlock() {
-    const fresh = !ctx;
     wake();
-    if (fresh && ctx) waterDrop(ctx, master);
+    if (ctx) waterDrop(ctx, master);
+  }
+
+  // A short cutaway ducks the playing track. Its clock, loop and manual
+  // selection keep running underneath, including when the cue is skipped.
+  function decodeEffect(data) {
+    if (!ctx) return null;
+    return new Promise((resolve,reject) => {
+      const result = ctx.decodeAudioData(data.slice(0),resolve,reject);
+      result?.catch(reject);
+    });
+  }
+  function effect(buffer) {
+    if (!ctx || paused || !buffer || prefs.volume === 0 || ctx.state !== 'running') return () => {};
+    const c=ctx, at=c.currentTime, base=bed.gain;
+    const source=c.createBufferSource(), mix=c.createGain();
+    source.buffer=buffer;
+    source.connect(mix);
+    mix.connect(master);
+    const ride=(gain,to,seconds)=>{
+      const time=c.currentTime, value=gain.value;
+      gain.cancelScheduledValues(time);
+      gain.setValueAtTime(value,time);
+      gain.linearRampToValueAtTime(to,time+seconds);
+    };
+    ride(base,0,.085);
+    source.start(at);
+    let done=false;
+    function restore(){
+      if(done)return;
+      done=true;
+      ride(base,1,.54);
+    }
+    source.onended=()=>{restore();source.disconnect();mix.disconnect()};
+    return ()=>{
+      if(done)return;
+      ride(mix.gain,0,.065);
+      source.stop(c.currentTime+.08);
+      restore();
+    };
   }
 
   // Fade completely out before the next downbeat. If another selection arrives
@@ -137,7 +177,7 @@ export function createSound({load, save, prefs, onError}) {
     const cue = prefs.manual == null ? scene.offset : 0;
     const offset = cue > 0 && cue < (source.loopEnd || buffer.duration) ? cue : 0;
     source.connect(fader);
-    fader.connect(master);
+    fader.connect(bed);
     source.onended = () => { source.disconnect(); fader.disconnect(); };
     fader.gain.setValueAtTime(0, from);
     fader.gain.linearRampToValueAtTime(tracks[index].level ?? 1, from + (first ? 1.65 : .75));
@@ -275,7 +315,7 @@ export function createSound({load, save, prefs, onError}) {
   document.addEventListener('pointerdown', () => {
     if (active && !paused && !failed && ctx?.state !== 'running') wake();
   }, {passive: true});
-  return {unlock, setTracks, start, follow, stop,
+  return {wake, unlock, decodeEffect, effect, setTracks, start, follow, stop,
     get following() {return active && !paused && !failed && prefs.manual == null && prefs.volume > 0;}
   };
 }

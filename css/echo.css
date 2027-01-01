@@ -1,0 +1,116 @@
+/* The date rests on the lake. The form goes away as the drop hits. */
+#entry{touch-action:manipulation;isolation:isolate}
+#entry::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+ background:radial-gradient(ellipse 66% 52% at 50% 70%,#0a2d56a6 0%,#1029544a 48%,transparent 90%),
+ linear-gradient(180deg,#13345408 20%,#0a355432 70%,#0c355e6b);
+ transition:opacity .92s ease}
+#entry canvas{z-index:2}
+#threshold,.listen{z-index:3;transition:opacity .33s ease}
+#entry.leaving :is(#threshold,.listen),#entry.leaving::before{opacity:0;pointer-events:none}
+#threshold{position:absolute;top:52%;left:50%;width:min(96vw,510px);transform:translateX(-50%);font:500 18px/1.6 var(--serif);text-align:center;text-shadow:0 1px 5px #082342,0 0 15px #133b65}
+#threshold fieldset{border:none;margin:0;padding:0;min-width:0}
+#threshold legend{width:100%;padding-left:.2em;font-size:clamp(18px,2.48vmin,26px);letter-spacing:.2em;color:#fff}
+.date-fields{display:flex;align-items:baseline;justify-content:center;gap:clamp(14px,2.7vmin,30px);margin:clamp(11px,2.4vh,28px) auto 0}
+.date-fields label{display:flex;align-items:baseline;gap:8px;color:#e4f4ff;font-size:clamp(14px,1.76vmin,19px);cursor:text}
+.date-fields input{width:2.32em;min-height:44px;padding:2px 1px 5px .09em;outline:none;border:none;border-bottom:1px solid #cfeaff94;border-radius:0;appearance:none;background:transparent;text-align:center;color:white;font:400 clamp(20px,3vmin,32px)/1.38 Georgia,serif;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.09em;caret-color:white;text-shadow:0 1px 8px #001633b3;transition:border-color .22s,box-shadow .22s}
+.date-fields #year{width:3.83em}
+.date-fields input::placeholder{font-size:.76em;color:#e1f3ffb8;letter-spacing:.075em}
+.date-fields input:focus{border-color:#fbfdff;box-shadow:0 8px 8px -7px #a4dfff}
+#entry-feedback{font:500 14px/1.3 var(--serif);min-height:1.3em;color:#ffe5db;margin:10px 0 0;letter-spacing:.1em}
+#threshold #touch{position:relative;display:flex;inset:auto;width:min(300px,88%);height:56px;min-height:44px;margin:0 auto;pointer-events:auto}
+#threshold .invite{position:relative;top:auto;width:100%;font-size:clamp(16px,1.98vmin,21px)}
+#touch .invite i{transition:width .58s var(--breathe),filter .4s;width:clamp(45px,7vmin,90px)}
+#touch:is(:hover,:focus-visible) .invite i{filter:drop-shadow(0 0 5px white);width:clamp(57px,10vmin,120px)}
+#entry .listen{pointer-events:none}
+#entry.leaving #threshold #touch{pointer-events:none}
+#entry.raised .listen,#entry.raised:not(.leaving) canvas{visibility:hidden}
+#entry.raised::before{background:#061c39a6}
+@media(max-width:620px){
+ #entry::before{background:linear-gradient(#11365f09 20%,#07264b34 39%,#062446a6 67%,#062c5952)}
+ #threshold{top:53%}
+ #threshold legend{font-size:clamp(16px,4.8vw,20px)}
+ .date-fields{gap:clamp(10px,4.3vw,24px)}
+ .date-fields label{gap:6px}
+ .date-fields input{font-size:clamp(19px,5.5vw,22px)}
+}
+@media(max-height:595px){
+ #threshold{top:49%;font-size:16px}
+ #threshold legend{font-size:16px}
+ #threshold .date-fields{margin-top:3px}
+ #entry-feedback{font-size:12px;margin:3px 0 0}
+ .date-fields input{min-height:32px;font-size:18px;padding-bottom:1px}
+ #threshold #touch{height:42px}
+ #entry .listen{bottom:2.2%;font-size:10px}
+}
+@media(max-height:365px){#entry .listen{display:none}}
+@media(max-height:270px){
+ #threshold{top:8%}
+ #entry:not(.leaving) canvas{opacity:0}
+}
+
+/* A quiet way around the next scene, on the one line before it plays. */
+#cue-note{
+ position:absolute;top:calc(var(--top) + 61px);left:50%;transform:translateX(-50%);
+ width:max-content;max-width:92%;display:flex;align-items:center;gap:1.6em;
+ font:400 14px/1.6 var(--ui);letter-spacing:.04em;color:#ecf6ff;
+ text-shadow:0 1px 5px #02152c;padding:0 1.35em;
+ background:linear-gradient(90deg,transparent,#081a32ab 10%,#081a32a6 90%,transparent);
+ animation:cue-visible .42s both
+}
+#cue-note button{color:#fff;font-family:var(--serif)}
+#cue-note button::before{content:"";height:1.05em;width:1px;background:#edfbff75;margin-right:.3em}
+#cue-note svg,#leave-signal svg{width:16px;height:16px}
+@keyframes cue-visible{from{opacity:0}to{opacity:1}}
+body.clean #cue-note,.changing #cue-note,.ended #cue-note{display:none}
+@media(max-width:550px){
+ #cue-note{font-size:12px;gap:.8em;letter-spacing:0;padding:0 .5em;top:calc(var(--top) + 49px)}
+ #cue-note span{max-width:58vw}
+ #cue-note button{white-space:nowrap}
+}
+@media(max-height:480px){#cue-note{top:calc(var(--top) + 36px);font-size:11px}}
+
+/* Interference is confined to the image. The way out stays steady. */
+#signal{position:fixed;inset:0;isolation:isolate;overflow:hidden;user-select:none;-webkit-user-select:none;z-index:20;touch-action:manipulation;cursor:pointer}
+#signal canvas,#signal::before,#signal::after{content:"";position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#signal[data-mode=other]{background:#000}
+#signal.waiting{background:#02060c85}
+#signal.waiting::before{inset:50% 0 auto;height:1px;background:linear-gradient(90deg,transparent 10%,#d5f9ff,transparent 90%);animation:search-signal 1.4s ease-in-out infinite alternate}
+@keyframes search-signal{from{transform:scaleX(.12)}to{transform:scaleX(.75)}}
+#signal::after{
+ background:repeating-linear-gradient(0deg,#0002 0 1px,transparent 1.2px 3.5px),
+ radial-gradient(ellipse at center,transparent 58%,#05071166 95%);
+}
+#signal.clearing canvas,#signal.clearing::after{opacity:0;transition:opacity .92s ease-in-out}
+#leave-signal{position:absolute;right:var(--sides);bottom:calc(var(--foot) + 4px);z-index:4;gap:.75em;min-height:44px;min-width:86px;padding:0 13px;color:#fff;font:500 14px/1.6 var(--serif);letter-spacing:.13em;text-shadow:0 1px 4px #000;background:#060a1099;border:1px solid #fff3;border-radius:2px}
+#signal[data-mode=other] #leave-signal{background:transparent;border-color:transparent;color:#c0aeb3;flex-direction:row-reverse;opacity:.8}
+#signal[data-mode=other] #leave-signal:hover{opacity:1;color:white}
+#question{position:absolute;z-index:1;top:calc(40% + min(31vw,24vh) + clamp(18px,3vh,42px));margin:0;left:0;width:100%;text-align:center;pointer-events:none;color:#ff232c;font:500 clamp(22px,min(6.4vw,4.3vh),48px)/1.7 var(--serif);letter-spacing:.33em;white-space:nowrap;padding-left:.6em;text-shadow:0 0 21px #9f0000,2px 0 2px #5a021c}
+#question:not(:empty){animation:intrude .45s ease both,uneasy 6.2s .7s infinite}
+@keyframes intrude{
+ 0%{opacity:0;transform:scaleY(.12) skewX(-32deg)}
+ 20%{opacity:.9;transform:scaleX(1.16)}
+ 38%{transform:translateX(-.9vw) skewX(3deg)}
+ 48%{transform:translateX(.4vw)}
+ 100%{opacity:1;transform:none}
+}
+@keyframes uneasy{
+ 0%,38%,41%,100%{text-shadow:0 0 22px #b4020e,2px 0 2px #5a021c}
+ 39%{text-shadow:-7px 1px 1px #820814,3px -2px 3px #ae071e}
+}
+body.detuned :is(#letterbox,#bottom,#mood,.top){
+ visibility:hidden;transition:visibility 0s .50s;
+}
+@media(prefers-reduced-motion:no-preference){
+ body.detuned #stage,body.detuned .top{animation:skew-signal .58s ease-out both}
+ @keyframes skew-signal{
+   0%{transform:none}
+   12%{filter:url(#tracking) saturate(.63);transform:scale(1.034) skewX(1.5deg)}
+   36%{filter:url(#tracking) grayscale(.68);transform:scale(1.12) translateX(-1.5%) skewX(-3deg)}
+   57%{filter:url(#tracking) grayscale(.9);transform:scale(1.17) translateX(2.4%) skewX(4deg)}
+   100%{transform:none;filter:none}
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ #signal::after{display:none}
+ #signal.waiting::before,#question:not(:empty){animation:none}
+}

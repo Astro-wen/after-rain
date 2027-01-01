@@ -1,5 +1,7 @@
 import {createWater} from './water.js?v=11';
-import {createSound} from './sound.js?v=6';
+import {createSound} from './sound.js?v=12';
+import {createPassage} from './passages.js?v=12';
+import {createEcho} from './echo.js?v=12';
 import {createAtmosphere} from './atmosphere.js?v=7';
 import {createCinema} from './cinema.js?v=8';
 import {setupWish} from './wish.js';
@@ -72,6 +74,7 @@ function load(track){
   return music.get(id);
 }
 const sound=createSound({load,save,prefs,onError:toast});
+const echo=createEcho({sound,unseal,reduced,notify:toast});
 const frames=[], blocks=[], first=[], pages=[];
 let pos=0, running=false, busy=false, textMode=false, ended=false, auto=false;
 let typing=0, timer, turn=null;
@@ -115,36 +118,26 @@ async function prepare(fragment){
     if(!/^[A-Za-z0-9_-]{43}$/.test(fragment)) throw Error('invalid');
     const source=atob(fragment.replaceAll('-','+').replaceAll('_','/')+'=');
     key=await crypto.subtle.importKey('raw',Uint8Array.from(source,c=>c.charCodeAt(0)),'AES-GCM',false,['encrypt','decrypt']);
-    const decrypted=await unseal('letter');
-    book=JSON.parse(new TextDecoder().decode(decrypted));
-    flatten();
+    const [intro,decrypted]=await Promise.all([unseal('v11'),unseal('letter')]);
+    const decoder=new TextDecoder();
+    echo.configure(JSON.parse(decoder.decode(intro)));
+    book=JSON.parse(decoder.decode(decrypted));
     return '';
   }catch(error){
     return error.message==='unavailable'||error.name==='TypeError'?'暂时没有读到信，检查网络后请再试一次。':'这条链接不完整或已失效，请检查井号后面的部分。';
   }
 }
-let ready=prepare(location.hash.slice(1));
+const ready=prepare(location.hash.slice(1));
 window.addEventListener('hashchange',()=>location.reload());
 async function enter(){
   if(running||busy)return;
   busy=true;
+  flatten();
   sound.unlock();
   entry.classList.add('leaving');
   const reducedNow=reduced.matches;
   const animation=water.splash(.5,.46);
   const pause=wait(reducedNow?100:920);
-  const slow=setTimeout(()=>{if(!running)toast('正在打开信件…')},2500);
-  const status=await ready;
-  clearTimeout(slow);
-  $('tip').hidden=true;
-  if(status){
-    await animation;
-    entry.classList.remove('leaving');
-    $('why').textContent=status;
-    showDialog('key');
-    busy=false;
-    return;
-  }
   await pause;
   sound.start(current());
   stage.hidden=false;
@@ -159,9 +152,13 @@ async function enter(){
   await animation;
   water.destroy();
   entry.hidden=true;
+  $('advance').focus({preventScroll:true});
   busy=false;
 }
-click('touch',enter);
+echo.submit(ready,enter,error=>{
+  $('why').textContent=error;
+  if(!dialog.open)showDialog('key');
+});
 function submitLink(){
   const value=$('private-link').value.trim().split('#').pop().trim();
   if(!/^[A-Za-z0-9_-]{43}$/.test(value)){
@@ -186,6 +183,7 @@ function recompose(){
 portrait.addEventListener('change',recompose);
 reduced.addEventListener('change',recompose);
 function peek(){
+  echo.prime(pos);
   if(pos>=frames.length-8)wish.preload();
   // Warm just the next cue. Keep compressed bytes until the actual cut.
   if(sound.following && !navigator.connection?.saveData){
@@ -202,11 +200,11 @@ function remember(){
 }
 function schedule(){
   clearTimeout(timer);
-  if(ended||turn||textMode||typing||dialog.open||document.hidden||document.body.classList.contains('clean'))return;
+  if(ended||turn||echo.active||textMode||typing||dialog.open||document.hidden||document.body.classList.contains('clean'))return;
   if(pos===0) timer=setTimeout(()=>render(1),6500);
   else if(auto) {
     const period=([198,160,125,94,61][prefs.autoPace]||125);
-    const minimum=({year:3450,drive:3550,arrival:2600})[current().cut?.kind]||0;
+    const minimum=echo.atCue(pos)?7200:({year:3450,drive:3550,arrival:2600})[current().cut?.kind]||0;
     timer=setTimeout(advance,Math.max(minimum,1200+period*Math.max(12,current().text.length)));
   }
 }
@@ -279,44 +277,35 @@ function epigraph(){
   quote.replaceChildren(...parts.map(line=>el('span',null,line)),el('small',null,by),el('i','hint'));
 }
 // Navigation commits immediately. Keep the outgoing line in place while it
-// fades, and start the new typewriter and auto-read clocks after the ripple.
+// fades, and start the new typewriter and auto-read clocks after the cut.
 function startTurn(frame,instant,changed){
   const cover=view.lastElementChild;
-  const job={instant,changed};
+  const job={instant,changed,mask:'linear-gradient(transparent,transparent)'};
   turn=job;
   interlude.dataset.chapter=frame.ch;
   interlude.querySelector('span').textContent=number(frame.ch);
   interlude.hidden=false;
   stage.classList.add('changing');
-  job.water=createWater(interlude.querySelector('canvas'),{cover,
-    onCrest(radius,depth,age){
-      if(!job.image)return;
-      // Feather the edges into a full frame before the old CG is retired.
-      const edge=Math.min(1,Math.max(0,(age-.46)/.5));
-      if(edge===1)return clearCrest(job);
-      job.image.style.setProperty('--crest',`${radius}px ${radius*depth}px`);
-      job.image.style.setProperty('--edge',edge*edge*(3-2*edge));
+  job.transition=createPassage({chapter:frame.ch,layer:interlude,cover,
+    reveal(mask){
+      job.mask=mask;
+      job.image?.style.setProperty('--opening',mask);
     }
   });
   cinema.show(frame).then(()=>{
     const image=view.lastElementChild;
     if(turn!==job||!image||image===cover||parseFloat(getComputedStyle(image).paddingBottom)>0)return;
     job.image=image;
+    image.style.setProperty('--opening',job.mask);
     image.classList.add('rising');
   });
-  job.water.splash(.5,.55).then(()=>{if(turn===job)endTurn()});
-}
-function clearCrest(job){
-  if(!job.image)return;
-  job.image.classList.remove('rising');
-  job.image.style.removeProperty('--crest');
-  job.image.style.removeProperty('--edge');
-  job.image=null;
+  job.transition.splash().then(()=>{if(turn===job)endTurn()});
 }
 function cancelTurn(){
   if(!turn)return;
-  turn.water.destroy();
-  clearCrest(turn);
+  turn.transition.destroy();
+  turn.image?.classList.remove('rising');
+  turn.image?.style.removeProperty('--opening');
   turn=null;
   interlude.hidden=true;
   stage.classList.remove('changing');
@@ -335,6 +324,7 @@ function render(to,instant=false){
   const frame=current();
   const changed=previous.art!==frame.art;
   const crossing=frame.ch>0&&previous.ch!==frame.ch&&!ended&&!reduced.matches;
+  $('cue-note').hidden=true;
   ended=false;
   remember();
   sound.follow(frame);
@@ -357,6 +347,7 @@ function present(instant,changed){
   $('letterbox').classList.toggle('swap',changed);
   quote.hidden=!intro;
   topbar.hidden=intro;
+  $('cue-note').hidden=!echo.atCue(pos);
   if(intro){
     epigraph();
     schedule();
@@ -396,14 +387,26 @@ function lastPage(){
   wish.open(key,book.speaker);
 }
 function advance(){
-  if(!running||dialog.open||textMode)return;
+  if(!running||dialog.open||textMode||echo.active)return;
   if(document.body.classList.contains('clean')){clean();return}
   if(ended)return;
   if(turn){endTurn(true);return}
   if(typing){finish();return}
+  if(echo.atCue(pos)){
+    clearTimeout(timer);
+    $('cue-note').hidden=true;
+    echo.play(()=>cinema.show(frames[pos+1])).then(leaveMemory);
+    return;
+  }
   if(pos===frames.length-1){lastPage();return}
   render(pos+1);
 }
+function leaveMemory(){
+  if(!echo.atCue(pos))return;
+  render(pos+1);
+  $('advance').focus({preventScroll:true});
+}
+click('omit',leaveMemory);
 function back(){
   if(!running||textMode||dialog.open)return;
   if(document.body.classList.contains('clean')){clean();return}
