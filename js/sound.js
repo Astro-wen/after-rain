@@ -39,12 +39,12 @@ export function createSound({load, save, prefs, onError}) {
   const playlist = byId('playlist'), pause = byId('pause'), volume = byId('volume');
   const score = byId('score'), single = byId('single'), note = byId('sound-note');
   const song = byId('song'), tune = byId('tune');
-  let tracks = [], scene = 0, active = false, paused = false, failed = false;
+  let tracks = [], scene = {track:0, offset:0}, active = false, paused = false, failed = false;
   let ctx, master, voice, pending, revision = 0, fadeEnd = 0;
   let decoding = Promise.resolve();
   prefs.volume = Number.isFinite(prefs.volume) ? Math.max(0, Math.min(prefs.volume, 100)) : 50;
   prefs.manual ??= null;
-  const selected = () => prefs.manual ?? scene;
+  const selected = () => prefs.manual ?? scene.track;
   const level = () => (prefs.volume / 100) ** 1.2;
 
   function render() {
@@ -131,13 +131,18 @@ export function createSound({load, save, prefs, onError}) {
     const source = ctx.createBufferSource(), fader = ctx.createGain();
     source.buffer = buffer;
     source.loop = true;
+    const end = tracks[index].loopEnd;
+    if (end > 0 && end < buffer.duration) source.loopEnd = end;
+    // A reprise enters partway through the recording once, then loops in full.
+    const cue = prefs.manual == null ? scene.offset : 0;
+    const offset = cue > 0 && cue < (source.loopEnd || buffer.duration) ? cue : 0;
     source.connect(fader);
     fader.connect(master);
     source.onended = () => { source.disconnect(); fader.disconnect(); };
     fader.gain.setValueAtTime(0, from);
     fader.gain.linearRampToValueAtTime(tracks[index].level ?? 1, from + (first ? 1.65 : .75));
-    source.start(from);
-    voice = {index, source, fader, from};
+    source.start(from, offset);
+    voice = {index, source, fader, from, offset};
   }
 
   async function sync() {
@@ -145,7 +150,14 @@ export function createSound({load, save, prefs, onError}) {
     if (!active || !ctx || failed || pending === index) return;
     const id = ++revision;
     pending = null;
-    if (voice?.index === index) { render(); return; }
+    if (voice?.index === index) {
+      // A chapter jump may land in a different passage of the same piece.
+      if (!paused && prefs.manual == null && voice.offset !== scene.offset) {
+        play(index, voice.source.buffer);
+      }
+      render();
+      return;
+    }
     if (paused || !tracks[index]) {
       if (paused) retire();
       render();
@@ -202,16 +214,16 @@ export function createSound({load, save, prefs, onError}) {
     sync();
   }
 
-  function start(index = 0) {
-    scene = index;
+  function start({track, offset = 0} = scene) {
+    scene = {track, offset};
     active = true;
     failed = paused = false;
     wake();
     return sync();
   }
-  function follow(index) {
-    if (scene === index) return;
-    scene = index;
+  function follow({track, offset = 0}) {
+    if (scene.track === track && scene.offset === offset) return;
+    scene = {track, offset};
     if (prefs.manual == null) return sync();
   }
   function stop() {
@@ -237,12 +249,12 @@ export function createSound({load, save, prefs, onError}) {
   }
   score.addEventListener('click', () => {
     choose(null);
-    playlist.children[scene]?.scrollIntoView({block:'nearest'});
+    playlist.children[scene.track]?.scrollIntoView({block:'nearest'});
   });
   single.addEventListener('click', () => choose(selected()));
   pause.addEventListener('click', () => {
     if (paused || failed || !active) {
-      start(scene);
+      start();
     } else {
       paused = true;
       ctx?.suspend().catch(() => {});

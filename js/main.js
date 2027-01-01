@@ -1,5 +1,5 @@
 import {createWater} from './water.js';
-import {createSound} from './sound.js?v=5';
+import {createSound} from './sound.js?v=6';
 import {createAtmosphere} from './atmosphere.js?v=4';
 import {setupWish} from './wish.js';
 
@@ -56,7 +56,7 @@ async function bytes(path) {
   throw Error('unavailable');
 }
 async function unseal(name){
-  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=5':''));
+  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=6':''));
   return crypto.subtle.decrypt({name:'AES-GCM',iv:value.slice(0,12),additionalData:new TextEncoder().encode(name)},key,value.slice(12));
 }
 const music=new Map();
@@ -66,7 +66,7 @@ function load(track){
     const task=/^[abc]$/.test(id)?unseal(id):bytes('assets/audio/'+id+'.mp3');
     music.set(id,task);
     task.catch(()=>{if(music.get(id)===task)music.delete(id)});
-    if(music.size>2) music.delete(music.keys().next().value);
+    if(music.size>3) music.delete(music.keys().next().value);
   }
   return music.get(id);
 }
@@ -83,7 +83,7 @@ function flatten(){
       const b=blocks.length;
       blocks.push({from:frames.length,text:block.lines.join(''),art:block.art,ch});
       block.lines.forEach((text,j)=>frames.push({
-        text, ch, b, art:block.shots?.[j]||block.art, track:block.track||0
+        text, ch, b, art:block.shots?.[j]||block.art, track:block.track||0, offset:block.offset??0
       }));
     });
   });
@@ -134,7 +134,7 @@ async function enter(){
     return;
   }
   await pause;
-  sound.start(current().track);
+  sound.start(current());
   stage.hidden=false;
   if(!view.firstElementChild){
     const cover=$('cover-art').cloneNode();
@@ -289,7 +289,7 @@ function render(to,instant=false){
   topbar.hidden=intro;
   remember();
   background(frame.art);
-  sound.follow(frame.track);
+  sound.follow(frame);
   if(intro){
     epigraph();
     schedule();
@@ -411,7 +411,7 @@ function seekPaper(frame,restore=false){
   seekLock=true;
   const target=pages[current().b].getBoundingClientRect().top+scroll.scrollTop;
   scroll.scrollTop=restore&&paperSpot?.frame===frame?target+paperSpot.offset:(pos?target-scroll.clientHeight*.32:0);
-  sound.follow(current().track);
+  sound.follow(current());
   remember();
   requestAnimationFrame(()=>requestAnimationFrame(()=>seekLock=false));
 }
@@ -456,7 +456,7 @@ scroll.addEventListener('scroll',()=>{
       mark(best);
       pos=blocks[best].from;
       remember();
-      sound.follow(current().track);
+      sound.follow(current());
     }
   });
 },{passive:true});
