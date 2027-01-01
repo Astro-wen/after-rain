@@ -1,0 +1,20 @@
+Lake Letter Serif Medium
+A modified static web subset of Noto Serif SC v2.003, weight 500.
+This webfont is distributed under the SIL Open Font License 1.1.
+The full upstream license is in OFL.txt.
+
+Copyright 2012 Google Inc. All Rights Reserved.
+(c) 2017-2024 Adobe (http://www.adobe.com/).
+Noto is a trademark of Google Inc.
+
+Source package
+https://github.com/google/fonts/tree/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc
+Original file
+NotoSerifSC[wght].ttf
+Original SHA-256
+050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9
+
+The source was subset with pyftsubset (fontTools 4.62.1), instantiated at
+weight 500, renamed to Lake Letter Serif and compressed as WOFF2.
+Coverage includes all 7,445 GB 2312 double-byte characters, ASCII, Latin
+extensions, combining marks and common Western, CJK and fullwidth punctuation.

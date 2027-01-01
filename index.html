@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+  <meta name="theme-color" content="#102f51">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob:;">
+  <title>✧</title>
+  <link rel="icon" href="assets/drop.svg">
+  <link rel="preload" as="image" href="assets/art/lake.webp">
+  <link rel="stylesheet" href="css/main.css">
+  <script src="js/main.js" type="module"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="svgdefs" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <symbol id="i-ear" viewBox="0 0 24 24"><path d="M3 14v-3a9 9 0 0 1 18 0v3M7 12H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2zm10 0h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M3.3 9A9 9 0 1 1 4 16M3 4v5h5M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-4-2-7-2-10-1v14c3-1 6-1 10 1 4-2 7-2 10-1V5c-3-1-6-1-10 1zm0 0v14"/></symbol>
+  <symbol id="i-slide" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 15h16M8 11h6"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 5h6m4 0h6M4 12h11m4 0h1M4 19h2m4 0h10"/><circle cx="12" cy="5" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="19" r="2"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1.5 12q10.5-15 21 0Q12 27 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><path d="m4 5 10 7-10 7zm10 1 7 6-7 6"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17V6l12-3v12M9 9l12-3"/><ellipse cx="5.6" cy="18" rx="3.4" ry="2.5"/><ellipse cx="17.6" cy="16" rx="3.4" ry="2.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><path d="M12 1c1.5 7 4 9.5 11 11-7 1.5-9.5 4-11 11-1.5-7-4-9.5-11-11C8 10.5 10.5 8 12 1Z" stroke="none" fill="currentColor"/></symbol>
+  <symbol id="i-blossom" viewBox="-18 -18 36 36">
+    <g fill="currentColor" stroke="none"><path id="petal" d="M0-1C-2-3-9-14-2-16Q3-18 5-14C7-10 4-6 0-1"/><use href="#petal" transform="rotate(90)" opacity=".84"/><use href="#petal" transform="rotate(180)" opacity=".69"/><use href="#petal" transform="rotate(270)" opacity=".92"/></g>
+  </symbol>
+ </defs>
+</svg>
+<main id="stage" hidden>
+  <div id="view" aria-hidden="true"></div>
+  <div id="mood" aria-hidden="true"></div>
+  <div id="advance" tabindex="0" role="button" aria-label="继续阅读"></div>
+  <div id="quote" hidden aria-live="polite"></div>
+  <div id="letterbox" hidden>
+    <div class="speaker"><svg class="flower"><use href="#i-blossom"/></svg><span id="speaker"></span><i></i></div>
+    <div id="passage" aria-live="polite"></div>
+    <button id="turn" aria-label="下一句"><span></span></button>
+  </div>
+  <div class="bar bottom" id="bottom">
+     <button id="chapters" aria-label="跳转章节"><span id="chapter-no"></span><span class="trail"></span></button>
+     <div class="group">
+       <button id="previous"><svg><use href="#i-back"/></svg>上一句</button>
+       <button id="log"><svg><use href="#i-log"/></svg>回看</button>
+       <button id="auto" aria-pressed="false"><svg><use href="#i-auto"/></svg>自动</button>
+       <button id="read"><svg><use href="#i-book"/></svg>全文</button>
+     </div>
+  </div>
+  <div id="final" hidden></div>
+</main>
+<section id="paper" hidden>
+  <div id="manuscript" tabindex="0"></div>
+  <div class="page-tools">
+    <button id="paper-index" aria-label="目录"><svg><use href="#i-book"/></svg><span id="page-num"></span></button>
+    <button id="paper-exit"><svg><use href="#i-slide"/></svg>返回剧情</button>
+  </div>
+</section>
+<header class="bar top" hidden>
+ <button id="song" aria-label="音乐">
+   <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="tune"></span>
+ </button>
+ <div class="group">
+   <button id="clean" title="隐藏文字 (H)" aria-label="隐藏文字"><svg><use href="#i-eye"/></svg></button>
+   <button id="options" title="阅读设置" aria-label="阅读设置"><svg><use href="#i-tune"/></svg></button>
+   <button id="full" title="全屏 (F)" aria-label="全屏"><svg><use href="#i-expand"/></svg></button>
+ </div>
+</header>
+<div id="entry">
+ <img id="cover-art" src="assets/art/lake.webp" fetchpriority="high" alt="">
+ <canvas id="water" aria-hidden="true"></canvas>
+ <button id="touch" aria-label="轻触水面，开始阅读">
+   <span class="invite"><i></i><span>轻触水面</span><i></i></span>
+   <span class="listen"><svg><use href="#i-ear"/></svg>建议佩戴耳机</span>
+ </button>
+ <noscript>请开启 JavaScript 后重新打开这封信。</noscript>
+</div>
+<dialog id="popup" aria-labelledby="popup-title">
+ <div class="sheet-head"><h2 id="popup-title"></h2><button id="dismiss" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+ <div id="panels">
+   <div id="key-panel" hidden>
+     <p id="why"></p>
+     <input type="password" id="private-link" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="粘贴完整链接" aria-label="完整链接">
+     <button class="action" id="paste">打开这封信</button>
+   </div>
+   <div id="options-panel" hidden>
+     <label for="size">字号 <output id="size-out"></output></label>
+     <input type="range" min="85" max="135" step="5" id="size">
+     <label for="pace">文字显示 <output id="pace-out"></output></label>
+     <input type="range" min="0" max="4" step="1" id="pace">
+     <label for="auto-pace">自动阅读 <output id="auto-out"></output></label>
+     <input type="range" min="0" max="4" step="1" id="auto-pace">
+     <button class="row" id="replay"><svg><use href="#i-log"/></svg>从头阅读</button>
+     <p class="note">轻触画面或按空格继续，左右键翻页。向上滚动查看记录，按 H 隐藏文字，Esc 返回。</p>
+   </div>
+   <div id="music-panel" hidden>
+     <div id="player-controls">
+       <button id="pause" aria-label="暂停或播放"><svg><use href="#i-pause"/></svg></button>
+       <input type="range" id="volume" min="0" max="100" aria-label="音乐音量">
+       <output id="vol-out"></output>
+     </div>
+     <div id="playlist"></div>
+     <div class="mode-switch"><button id="score" aria-pressed="true">跟随剧情</button><button id="single" aria-pressed="false">单曲循环</button></div>
+     <div id="sound-note" class="note" role="status"></div>
+   </div>
+   <div id="index-panel" hidden></div>
+   <div id="log-panel" hidden></div>
+ </div>
+</dialog>
+<div id="tip" role="status" hidden></div>
+</body>
+</html>
