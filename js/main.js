@@ -1,6 +1,6 @@
 import {createWater} from './water.js';
 import {createSound} from './sound.js';
-import {createAtmosphere} from './atmosphere.js';
+import {createAtmosphere} from './atmosphere.js?v=4';
 import {setupWish} from './wish.js';
 
 const $ = id => document.getElementById(id);
@@ -13,6 +13,8 @@ const el = (tag, cls, text) => {
 const click = (name,handler) => $(name).addEventListener('click',handler);
 const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const portrait=matchMedia('(max-aspect-ratio: 4/5)');
+const sceneSource=art=>(portrait.matches && book?.portraits?.[art]) || art;
 const stage=$('stage'), topbar=document.querySelector('.top'), view=$('view'), passage=$('passage');
 const dialog=$('popup'), scroll=$('manuscript'), quote=$('quote'), entry=$('entry');
 const water=createWater($('water'));
@@ -54,7 +56,7 @@ async function bytes(path) {
   throw Error('unavailable');
 }
 async function unseal(name){
-  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=3':''));
+  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=4':''));
   return crypto.subtle.decrypt({name:'AES-GCM',iv:value.slice(0,12),additionalData:new TextEncoder().encode(name)},key,value.slice(12));
 }
 const music=new Map();
@@ -161,7 +163,14 @@ function submitLink(){
 click('paste',submitLink);
 $('private-link').addEventListener('keydown',e=>{if(e.key==='Enter') submitLink()});
 
-async function background(url){
+// Compose narrow screens separately when a wide shot loses its subject.
+portrait.addEventListener('change',()=>{
+  if(!current())return;
+  background(current().art);
+  peek();
+});
+async function background(art){
+  const url=sceneSource(art);
   if(activeImage===url)return;
   activeImage=url;
   const ticket=++artId;
@@ -171,13 +180,13 @@ async function background(url){
   img.src=url;
   try{await img.decode()}catch{
     if(ticket!==artId)return;
-    img.src=url+'?retry=1';
+    img.src=art+'?retry=1';
     try{await img.decode()}catch{if(ticket===artId)activeImage='';return}
   }
   if(ticket!==artId)return;
   while(view.children.length>1)view.firstElementChild.remove();
   view.append(img);
-  air.show(url);
+  air.show(img.src);
   const discard=()=>{if(view.lastElementChild===img) while(view.children.length>1)view.firstElementChild.remove()};
   img.addEventListener('animationend',discard,{once:true});
   setTimeout(discard,3700);
@@ -185,10 +194,12 @@ async function background(url){
 function peek(){
   if(pos>=frames.length-8)wish.preload();
   const upcoming=frames.slice(pos+1,pos+13).find(f=>f.art!==current().art);
-  if(!upcoming||warm?.getAttribute('src')===upcoming.art)return;
+  if(!upcoming)return;
+  const url=sceneSource(upcoming.art);
+  if(warm?.getAttribute('src')===url)return;
   warm=new Image();
   warm.fetchPriority='low';
-  warm.src=upcoming.art;
+  warm.src=url;
 }
 function remember(){
   prefs.frame=pos;

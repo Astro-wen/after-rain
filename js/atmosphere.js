@@ -175,72 +175,84 @@ function brightWindow(g,t) {
   g.restore();
 }
 
-function rainyLane(g,t) {
+function porchRain(g,t) {
   g.save();
-  clip(g,[[725,89],[1192,0],[1428,0],[1583,559],[1524,900],[725,837]]);
-  streaks(g,t,125,-.092,1.08);
+  // The viewer is under the eaves. Leave the porch floor, pillar and pot dry.
+  clip(g,[[168,207],[276,152],[369,68],[669,0],[1600,0],[1600,900],
+    [1167,900],[278,776],[308,663],[216,599],[168,537]]);
+  streaks(g,t,148,-.198,1.06);
+  g.save();
+  clip(g,[[384,169],[413,169],[490,462],[201,462]]);
+  streaks(g,t,131,-.198,1.24);
   g.restore();
-  g.save();
-  clip(g,[[215,160],[653,54],[653,812],[215,708]]);
-  g.beginPath();
-  g.rect(0,0,W,H);g.rect(387,0,33,H);g.clip('evenodd');
-  glass(g,t,215,430,777);
+  g.globalAlpha*=.41;
+  shimmer(g,t,395,555,42,37,10);
+  shimmer(g,t+3,884,572,30,44,9);
   g.restore();
 }
 
-function flakes(g,t) {
-  const alpha=g.globalAlpha;
-  const breeze=24*sin(t*.47);
-  g.fillStyle='#f6f9ff';
-  for(let i=0;i<114;i++) {
-    const [a,b,c,d,e]=pattern[i];
-    const near=c*c, r=.71+near*2.6;
-    const p=fraction(b+t*(.029+.076*near));
-    const y=p*H;
-    const x=a*1760-80 + (p-.5)*119 + (12+near*28)*sin(t*(.67+d*.37)+d*11) + breeze;
-    const fade=smooth(p*13)*smooth((1-p)*7)*(.23+.52*e);
-    g.globalAlpha=alpha*fade;
-    if(near>.67) glow(g,x,y,2*r,2.5*r,'#fffdf8',.98);
-    else {
-      g.beginPath();
-      g.ellipse(x,y,r,r*(1.08+.4*d),-.31,0,tau);
-      g.fill();
-    }
-  }
-  g.globalAlpha=alpha;
-}
-
-// A few asymmetrical petals turn edge-on as they fall past the trees.
-function falling(g,t,autumn=false) {
-  for(let i=0;i<(autumn?5:8);i++) {
-    const [a,b,c,d,e]=pattern[i+9];
-    const life=t*(.053+.04*d)+a;
-    const p=fraction(life);
-    const phase=b*tau + t*(.92+.7*e);
-    const x=90+fraction(c+Math.floor(life)*.379)*1200 + p*292 + 74*sin(phase) + 35*sin(t*.7);
-    const y=56 + p*751 - 24*sin(phase*1.67);
-    const r=(.51+e*.75)*(autumn?1.2:1);
+// A jacaranda loses whole, tubular blossoms. The narrow end leads as each
+// blossom turns, with the blue-violet rim catching light on the upstroke.
+function jacaranda(g,t) {
+  for(let i=0;i<10;i++) {
+    const [a,b,c,d,e]=pattern[i+6];
+    const age=t*(.061+d*.054)+b;
+    const p=fraction(age);
+    const sway=t*(1.21+c*.38)+a*tau;
+    const x=78+fraction(c+Math.floor(age)*.412)*1220 + 202*p + 57*sin(sway)+34*sin(t*.82);
+    const y=43+716*p-15*cos(sway*1.82);
+    const size=.56+.72*e;
     g.save();
     g.translate(x,y);
-    g.rotate(.29 + .85*sin(phase*1.13));
-    g.scale(r,r*(.11+.89*abs(sin(phase*1.52))));
-    g.globalAlpha*=smooth(p*7)*smooth((1-p)*5)*(.56+.31*e);
-    g.fillStyle=autumn?'#f8b94e':'#ffe8ed';
+    g.rotate(-.95+.75*cos(sway)+.35*sin(sway*2));
+    g.scale(size,size*(.32+.68*abs(sin(sway*1.3))));
+    g.globalAlpha*=smooth(p*6)*smooth((1-p)*4)*(.56+.39*d);
+    g.fillStyle=e>.62?'#af91ea':'#9574dd';
     g.beginPath();
-    g.moveTo(-7,1);
-    g.bezierCurveTo(-4,-4,3,-6,7,-2);
-    g.lineTo(autumn?10:5,0);
-    g.lineTo(7,1);
-    g.bezierCurveTo(3,5,-4,4,-7,1);
+    g.moveTo(-8,1);
+    g.bezierCurveTo(-3,0,-2,-2,2,-3);
+    g.bezierCurveTo(4,-4,5,-6,7,-4);
+    g.quadraticCurveTo(10,-2,7,0);
+    g.bezierCurveTo(9,4,4,6,2,3);
+    g.quadraticCurveTo(-3,1,-8,2);
     g.fill();
-    g.fillStyle=autumn?'#b17526af':'#ef9eb38a';
+    g.fillStyle='#6944a9ae';
     g.beginPath();
-    g.moveTo(-7,1);
-    g.quadraticCurveTo(-1,1,7,0);
-    g.bezierCurveTo(3,5,-4,4,-7,1);
+    g.ellipse(5.2,-.36,1.8,3.37,.13,0,tau);
     g.fill();
+    g.strokeStyle='#e2d1ffdd';
+    g.lineWidth=1.07;
+    g.beginPath();
+    g.moveTo(-6,1);
+    g.quadraticCurveTo(.5,-1.5,5,-3.4);
+    g.stroke();
     g.restore();
   }
+}
+
+// Keep the fixtures steady. Change only the soft glow in the evening air.
+function lampHaze(lamps) {
+  return (g,t)=>{
+    for(const [x,y,size] of lamps) {
+      const light=.5+.32*sin(.67*t+x*.002)+.18*cos(.89*t+y*.02);
+      glow(g,x,y+size*.15,size,size*.71,'#ffab51',.028+.098*light);
+      glow(g,x,y,size*.74,size*.13,'#ffedbd',.031+.124*light);
+    }
+  };
+}
+
+// The small lights stay fixed to the original strings and distant windows.
+// Anchors are measured on the illustration once, so no runtime image sampling.
+function nightLights(lamps,far=false) {
+  return (g,t)=>{
+    lamps.forEach(([x,y],i)=>{
+      const [a,b,c]=pattern[i];
+      const intensity=(.5+.5*sin(t*(.84+.88*b)+a*tau))**4;
+      const r=far?6+5*c:18+15*c;
+      glow(g,x,y,r,r,'#ffbe78',intensity*(far ? .31 : .25));
+      glow(g,x,y,r*.3,r*.3,'#fff2cc',intensity*.42);
+    });
+  };
 }
 
 function club(g,t) {
@@ -261,42 +273,89 @@ function club(g,t) {
 }
 
 const scenes = {
+  'california/lights':nightLights([
+    [63,478],[154,601],[175,495],[177,362],[193,205],[301,100],[316,553],
+    [332,206],[444,408],[475,242],[555,476],[573,268],[649,428],[750,500],
+    [760,198],[771,303],[772,666],[881,344],[913,537],[1026,550],[1031,95],
+    [1107,458],[1179,631],[1264,323],[1270,468],[1299,581],[1498,269],
+    [1500,423],[1516,656],[1516,553]
+  ]),
+  'california/valley':nightLights([
+    [488,317],[526,364],[546,294],[616,327],[688,299],[736,363],[754,291],
+    [836,411],[852,290],[910,359],[945,274],[1025,286],[1028,400],[1114,284],
+    [1128,369],[1166,462],[1202,338],[1250,468],[1308,322],[1367,329],
+    [1374,402],[1424,288],[1467,337],[1555,327]
+  ],true),
+  'california/window':(g,t)=>{
+    g.save();
+    // Curtain, pothos, cup and the windowsill all sit inside the pane.
+    clip(g,[[421,0],[1551,0],[1551,706],[321,706],[321,558],[251,514],[251,404],[350,198]]);
+    omit(g,449,726,96,76);
+    streaks(g,t,105,-.052,.63);
+    glass(g,t,264,1265,710);
+    g.restore();
+  },
+  'california/vista':lampHaze([
+    [205,62,45],[268,113,50],[487,81,51],[597,35,52],[729,47,47],[881,10,51]
+  ]),
+  'california/shop':lampHaze([
+    [299,142,81],[363,141,85],[1546,309,59],[1584,308,59],
+    [431,403,56],[597,407,55],[746,410,57],[908,413,56],[1071,417,55],[1249,421,54]
+  ]),
+  'california/lot':lampHaze([
+    [207,130,82],[271,131,82],[1405,137,79],[1462,137,79],
+    [465,280,48],[496,280,48],[1083,281,48],[1112,281,48],
+    [608,354,26],[972,353,26],[792,399,48]
+  ]),
+  'california/lot-portrait':lampHaze([
+    [187,360,76],[261,360,76],[1388,364,76],[1454,364,76],
+    [452,415,46],[487,415,46],[1076,415,46],[1111,415,46],
+    [598,438,27],[977,438,27],[790,456,45]
+  ]),
+  'california/royce':(g,t)=>dust(g,t,473,366,281,268,209,35),
+  'california/powell':(g,t)=>dust(g,t,1114,381,256,269,-229,33),
+  'california/jacaranda':jacaranda,
+  'california/palms':(g,t)=>dust(g,t,594,485,355,264,193,33),
+  'california/citrus':(g,t)=>dust(g,t,624,525,360,233,201,35),
+  'california/poppies':(g,t)=>dust(g,t,640,590,449,140,44,27),
+  'california/college':(g,t)=>dust(g,t,549,412,286,228,194,25),
+  'california/commencement':(g,t)=>dust(g,t,436,274,186,213,217,28),
+  'california/kitchen':(g,t)=>dust(g,t,604,393,253,203,-167,32),
+  'california/rubidoux':(g,t)=>dust(g,t,433,462,245,179,96,22),
+  'california/showers':porchRain,
+  'california/pier':(g,t)=>{
+    g.save();
+    // Keep glints on the surf, clear of the hut, pilings and the dry sand.
+    clip(g,[[792,483],[1516,455],[1600,440],[1600,622],[792,541]]);
+    shimmer(g,t,1220,524,384,42,36,.016);
+    shimmer(g,t+5,1502,475,99,27,20,-.012);
+    g.restore();
+  },
+  'california/water':(g,t)=>{
+    g.save();
+    g.globalAlpha*=.28;
+    shimmer(g,t,1015,563,18,39,16);
+    shimmer(g,t+2,652,576,72,16,12);
+    g.restore();
+  },
   'art/rain':brightWindow,
-  'extras/rain':rainyLane,
-  'extras/street':(g,t)=>streaks(g,t,132,-.074,.87),
-  'extras/hydrangea':(g,t)=>streaks(g,t,89,-.083,.69),
-  'extras/winter':flakes,
-  'extras/spring':falling,
-  'scenes/campus':falling,
-  'extras/autumn':(g,t)=>falling(g,t,true),
   'art/club':club,
   'art/lake':(g,t)=>{
     shimmer(g,t,326,323,201,114,15,-.19);
     shimmer(g,t+2,1294,621,262,206,32,-.15);
     shimmer(g,t+5,756,470,204,139,9,-.13);
   },
-  'scenes/dusk':(g,t)=>shimmer(g,t,1042,599,87,91,21),
-  'scenes/coast':(g,t)=>shimmer(g,t,821,446,160,55,18),
-  'extras/clouds':(g,t)=>shimmer(g,t,898,769,184,88,41),
-  'extras/breakfast':(g,t)=>shimmer(g,t,1338,462,155,65),
-  'extras/blue':(g,t)=>shimmer(g,t,1271,576,102,57,14),
   'art/bouquet':(g,t)=>dust(g,t,955,308,397,293,-249,39),
   'art/violet':(g,t)=>dust(g,t,688,321,603,276,-159,31),
   'art/empty':(g,t)=>dust(g,t,693,480,354,318,-271,46),
   'art/lived':(g,t)=>dust(g,t,758,504,323,282,-301,49),
   'art/field':(g,t)=>dust(g,t,607,683,430,127,-42,28),
   'art/supper':(g,t)=>dust(g,t,731,251,187,185,0,21),
-  'extras/studio':(g,t)=>dust(g,t,451,464,251,187,-76,27),
-  'extras/haven':(g,t)=>dust(g,t,901,456,423,330,-170,36),
-  'extras/kitchen':(g,t)=>dust(g,t,599,453,427,326,231,46),
-  'extras/summer':(g,t)=>dust(g,t,529,558,422,137,-38,33),
-  'extras/silver':(g,t)=>dust(g,t,704,554,387,194,47,22),
-  'scenes/meadow':(g,t)=>dust(g,t,804,563,474,195,-113,31),
-  'scenes/flowers':(g,t)=>dust(g,t,795,437,326,346,-226,47)
+  'california/florist':(g,t)=>dust(g,t,795,437,326,346,-226,47)
 };
 
 function sceneKey(url) {
-  return String(url || '').split(/[?#]/)[0].match(/(?:^|\/)((?:art|scenes|extras)\/[\w-]+)\.\w+$/)?.[1] || '';
+  return String(url || '').split(/[?#]/)[0].match(/(?:^|\/)((?:art|california)\/[\w-]+)\.\w+$/)?.[1] || '';
 }
 
 export function createAtmosphere(container) {
@@ -313,9 +372,13 @@ export function createAtmosphere(container) {
   let previous, current, lastKey, width, height, frame, timer, previousTick;
   let clock=0, transition=0, duration=1.32, inView=true, disposed=false;
 
+  function illustration(key) {
+    return view && Array.from(view.querySelectorAll('img')).find(node=>sceneKey(node.src)===key);
+  }
+
   function camera(layer) {
     if (!layer) return;
-    const img = view && Array.from(view.querySelectorAll('img')).find(node=>sceneKey(node.src)===layer.key);
+    const img = illustration(layer.key);
     if (img?.naturalWidth) {
       layer.aspect=img.naturalWidth / img.naturalHeight;
       const position=getComputedStyle(img).objectPosition.split(' ');
@@ -391,10 +454,9 @@ export function createAtmosphere(container) {
       previous=current;
     } else if (previous) previous.initial*=1-smooth(transition/.96);
     transition=0;
-    duration=key==='art/club'||key==='art/bouquet'?1.85:1.32;
-    current = scenes[key] ? {
-      key,draw:scenes[key],alpha:0,aspect:W/H,x:.5,y:.5
-    } : null;
+    duration=key.startsWith('california/lot')?2.16:key==='art/club'||key==='art/bouquet'?1.85:1.32;
+    const draw=scenes[key];
+    current = draw ? {key,draw,alpha:0,aspect:W/H,x:.5,y:.5} : null;
     refresh();
   }
 

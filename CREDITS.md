@@ -2,9 +2,7 @@
 
 ## 场景
 
-[基础背景](assets/scenes/)和[补充背景](assets/extras/)共 28 幅，取自 Ant Games 的 OpenAssets [动漫](https://openvfx.ai/assets/backgrounds/anime/)、[街景](https://openvfx.ai/assets/backgrounds/city/)与[室内](https://openvfx.ai/assets/backgrounds/interiors/)图库。原图按比例缩小并转为 WebP。依照[发布方说明](https://openvfx.ai/licensing/)，这些素材采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。
-
-另有 17 幅[原创场景](assets/art/)使用 OpenAI ImageGen 生成。
+站内的[南加州场景](assets/california/)和[其他插画](assets/art/)使用 OpenAI ImageGen 创作并导出为 WebP。画面采用艺术化取景。店铺、住宅与街景包含想象细节。
 
 ## 音乐
 

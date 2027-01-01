@@ -43,10 +43,17 @@ noscript{position:absolute;z-index:3;left:0;top:60%;width:100%;padding:10px;text
 #view img[data-scene="bluefield"]{animation-duration:3.5s}
 #view img[data-scene="club"],#view img[data-scene="bouquet"]{animation-duration:2s}
 #view img[data-scene="wing"]{object-position:59% center}
-#view img[data-scene="rose"]{object-position:43% center}
+#view img[data-scene="cart"]{object-position:43% center}
+#view img[data-scene^="lot"]{animation-duration:2.2s}
+#view img[data-scene="water"]{object-position:66% center}
+#view img[data-scene="pier"]{object-position:40% center}
+#view img[data-scene="florist"]{object-position:39% center}
+#view img[data-scene="kitchen"]{object-position:48% center}
+#view img[data-scene="lights"]{object-position:59% center}
+#view img[data-scene="aisle"]{object-position:56% center}
+#view img[data-scene="door"]{object-position:47% center}
 #view img[data-scene="lake"]{object-position:35% center}
-#view img[data-scene="rain"]{object-position:38% center}
-#view img[src*="art/rain."]{object-position:62% 50%}
+#view img[data-scene="rain"]{object-position:62% 50%}
 #view img[data-scene="supper"]{object-position:72% 50%}
 #view img[data-scene="lived"]{object-position:57% 50%}
 #view img[data-scene="violet"]{object-position:56% 50%}
