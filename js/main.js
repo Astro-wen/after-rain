@@ -57,7 +57,7 @@ async function bytes(path) {
   throw Error('unavailable');
 }
 async function unseal(name){
-  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=9':''));
+  const value=await bytes('data/'+name+'.bin'+(name==='letter'?'?v=10':''));
   return crypto.subtle.decrypt({name:'AES-GCM',iv:value.slice(0,12),additionalData:new TextEncoder().encode(name)},key,value.slice(12));
 }
 const music=new Map();
@@ -91,9 +91,10 @@ function flatten(){
     first[ch]=frames.length;
     chapter.forEach(block=>{
       const b=blocks.length;
-      blocks.push({from:frames.length,text:block.lines.join(''),art:block.art,ch});
+      blocks.push({from:frames.length,count:block.lines.length,art:block.art,ch});
       block.lines.forEach((text,j)=>frames.push({
         text, ch, b, cut:book.cuts?.[frames.length], ink:book.ink?.[frames.length],
+        accent:book.accents?.[frames.length],
         art:block.shots?.[j]||block.art, track:block.track||0, offset:block.offset??0
       }));
     });
@@ -213,9 +214,23 @@ function setAuto(on){
   $('auto').setAttribute('aria-pressed',String(on));
   schedule();
 }
+// Use the same span in the dialogue, transcript and letter. Slice only the
+// visible prefix so an accent never gives away the next typed character.
+function words(frame, text=frame.text.trim()){
+  if(!frame.accent)return text;
+  const offset=text===frame.text?0:frame.text.length-frame.text.trimStart().length;
+  const start=frame.accent[0]-offset, end=frame.accent[1]-offset;
+  if(text.length<=start)return text;
+  const copy=document.createDocumentFragment();
+  const accent=el('span','accent',text.slice(start,end));
+  // Reserve the rest of this short phrase so it never jumps to another line.
+  if(text.length<end)accent.dataset.tail=frame.text.slice(offset+text.length,offset+end);
+  copy.append(text.slice(0,start),accent,text.slice(end));
+  return copy;
+}
 function finish(){
   cancelAnimationFrame(typing);typing=0;
-  passage.textContent=current().text.trim();
+  passage.replaceChildren(words(current()));
   stage.classList.remove('typing');
   fit();
   schedule();
@@ -249,9 +264,10 @@ function type(){
   stage.classList.add('typing');
   passage.textContent='';
   function reveal(now){
+    const previous=count;
     while(count<letters.length&&times[count]<=now-start)count++;
     if(count===letters.length){finish();return}
-    passage.textContent=letters.slice(0,count).join('');
+    if(count!==previous)passage.replaceChildren(words(current(),letters.slice(0,count).join('')));
     typing=requestAnimationFrame(reveal);
   }
   typing=requestAnimationFrame(reveal);
@@ -291,7 +307,7 @@ function render(to,instant=false){
     });
     // Measure full copy before the first character to keep the text anchored.
     passage.style.height='auto';
-    passage.textContent=frame.text.trim();
+    passage.replaceChildren(words(frame));
     fit();
     passage.style.height=(passage.getBoundingClientRect().height+.5)+'px';
     if(instant)finish();else type();
@@ -375,7 +391,8 @@ function buildPaper(){
       if(block.ch)section.append(el('h2',null,number(block.ch)));
       frag.append(section);
     }
-    const p=el('p',null,block.text);
+    const p=el('p');
+    for(const f of frames.slice(block.from,block.from+block.count))p.append(words(f,f.text));
     p.title='从这一段继续剧情';
     p.onclick=()=>hidePaper(block.from);
     section.append(p);
@@ -487,7 +504,9 @@ function list(kind){
       row.append(pic);
     }else row.append(el('small',null,number(f.ch)));
     if(index)row.append(el('small',null,number(f.ch)));
-    row.append(el('span',null,index?f.text.split('\n')[0]:f.text.trim()));
+    const label=el('span');
+    label.append(index?f.text.split('\n')[0]:words(f));
+    row.append(label);
     row.onclick=()=>jump(i);
     frag.append(row);
   }

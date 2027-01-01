@@ -102,6 +102,10 @@ noscript{position:absolute;z-index:3;left:0;top:60%;width:100%;padding:10px;text
 .speaker i{height:1px;background:linear-gradient(to right,#dbf5ff9c,#deecfd44);position:relative;flex:1;margin-right:4px}
 .speaker i::after{content:"";position:absolute;top:-2px;right:0;width:5px;height:5px;transform:rotate(45deg);background:#ffffffbf}
 #passage{min-height:5.76em;white-space:pre-wrap;line-break:strict;overflow-wrap:anywhere;word-break:normal;padding-right:1.55em;text-wrap:pretty;max-height:53dvh;overflow:hidden}
+.accent{color:#ffadb0;white-space:nowrap}
+#passage:has(.accent){text-wrap:wrap}
+.accent[data-tail]::after{content:attr(data-tail);visibility:hidden}
+.page .accent{color:#aa3c50}
 #turn{position:absolute;right:-10px;bottom:0;width:42px;pointer-events:auto;height:42px}
 #turn span{position:relative;width:10px;height:10px;transform:rotate(45deg);border:1px solid #d6f2ff;animation:hint 2.2s ease-in-out infinite}
 #turn span::after{content:"";position:absolute;inset:2px;background:#ecfdff;box-shadow:0 0 9px #7bd8ff}
